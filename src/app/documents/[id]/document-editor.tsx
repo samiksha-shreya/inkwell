@@ -1,0 +1,239 @@
+"use client";
+
+import type { JSONContent } from "@tiptap/core";
+import { Placeholder } from "@tiptap/extensions";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import {
+  AlertTriangle, ArrowLeft, Check, CloudOff, Download, Eye, FileDown, History, Loader2, Printer, Share2,
+} from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { AccountMenu } from "@/components/app-header";
+import { Avatar } from "@/components/avatar";
+import { toast } from "@/components/toast";
+import { UploadButton } from "@/components/upload-button";
+import { api, errorMessage } from "@/lib/api";
+import { documentExtensions } from "@/lib/document-schema";
+import { ROLE_LABEL, timeAgo } from "@/lib/format";
+import type { DocumentDetail, User } from "@/lib/types";
+import { HistoryPanel } from "./history-panel";
+import { ShareDialog } from "./share-dialog";
+import { Toolbar } from "./toolbar";
+import { useDocumentSync, type SaveStatus } from "./use-document-sync";
+
+const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
+  saved: { label: "Saved", icon: <Check size={14} /> },
+  unsaved: { label: "Unsaved changes", icon: <Loader2 size={14} className="opacity-0" /> },
+  saving: { label: "Saving…", icon: <Loader2 size={14} className="animate-spin" /> },
+  error: { label: "Couldn't save. Retrying…", icon: <CloudOff size={14} /> },
+  conflict: { label: "Not saved: conflict", icon: <AlertTriangle size={14} /> },
+  "lost-access": { label: "Not saved", icon: <AlertTriangle size={14} /> },
+};
+
+export function DocumentEditor({ initial, user, users }: { initial: DocumentDetail; user: User; users: User[] }) {
+  const [panel, setPanel] = useState<"share" | "history" | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const syncRef = useRef<{ markDirty: () => void } | null>(null);
+
+  const editor = useEditor({
+    extensions: [...documentExtensions, Placeholder.configure({ placeholder: "Start writing…" })],
+    content: initial.content,
+    editable: initial.role !== "viewer",
+    immediatelyRender: false,
+    onUpdate: ({ transaction }) => { if (transaction.docChanged) syncRef.current?.markDirty(); },
+    editorProps: { attributes: { class: "doc-prose", "aria-label": "Document body", spellcheck: "true" } },
+  });
+  const sync = useDocumentSync(editor, initial);
+  useEffect(() => {
+    syncRef.current = sync;
+  });
+
+  const canEdit = sync.role !== "viewer" && sync.status !== "lost-access";
+  useEffect(() => {
+    editor?.setEditable(canEdit, false); // false: toggling editability is not an edit
+  }, [editor, canEdit]);
+
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e ? e.state.doc.textContent.split(/\s+/).filter(Boolean).length : 0),
+  });
+
+  async function importInto(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("mode", "convert");
+    try {
+      const { content, warnings } = await api<{ content: JSONContent; warnings: string[] }>("/api/import", { method: "POST", body: form });
+      editor?.chain().focus().insertContent(content.content ?? []).run();
+      toast(`Inserted "${file.name}" at the cursor.${warnings.length ? ` ${warnings.join(" ")}` : ""}`);
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  }
+
+  const status = STATUS[sync.status];
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+          <Link href="/documents" className="rounded-md p-1.5 hover:bg-[var(--hover)]" aria-label="Back to documents"><ArrowLeft size={18} /></Link>
+          <div className="min-w-0 flex-1">
+            <TitleField documentId={initial.id} remoteTitle={sync.remote.title} editable={canEdit} />
+            <p className="flex items-center gap-1.5 px-1.5 text-xs text-[var(--muted)]">
+              <span className="flex items-center gap-1" aria-live="polite" data-testid="save-status">
+                {canEdit ? <>{status.icon}<span>{status.label}</span></> : <><Eye size={13} /><span>View only</span></>}
+              </span>
+              <span aria-hidden>·</span>
+              <span className="truncate">
+                {sync.role === "owner" ? "Owned by you" : `${initial.owner.name}'s document · ${ROLE_LABEL[sync.role]}`}
+              </span>
+            </p>
+          </div>
+
+          {sync.present.length > 0 && (
+            <div className="flex items-center -space-x-1.5" aria-label={`Also here: ${sync.present.map((u) => u.name).join(", ")}`}>
+              {sync.present.map((person) => <Avatar key={person.id} user={person} size={28} ring />)}
+              <span className="pl-3 text-xs text-[var(--muted)]">here now</span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            {canEdit && <UploadButton label="Import" onFile={importInto} className="btn btn-ghost hidden sm:inline-flex" />}
+            <div className="relative">
+              <button className="btn btn-ghost" onClick={() => setExportOpen(!exportOpen)} aria-expanded={exportOpen}>
+                <Download size={16} aria-hidden /> <span className="hidden sm:inline">Export</span>
+              </button>
+              {exportOpen && (
+                <div className="absolute right-0 z-30 mt-1 w-48 rounded-xl border border-[var(--line)] bg-[var(--sheet)] p-1.5 shadow-xl" onClick={() => setExportOpen(false)}>
+                  <a href={`/api/documents/${initial.id}/export`} className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-[var(--hover)]">
+                    <FileDown size={15} /> Markdown (.md)
+                  </a>
+                  <button onClick={() => setTimeout(() => window.print(), 50)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm hover:bg-[var(--hover)]">
+                    <Printer size={15} /> PDF (print)
+                  </button>
+                </div>
+              )}
+            </div>
+            {sync.role !== "viewer" && (
+              <button className="btn btn-ghost" onClick={() => setPanel("history")}>
+                <History size={16} aria-hidden /> <span className="hidden sm:inline">History</span>
+              </button>
+            )}
+            <button className="btn btn-primary" onClick={() => setPanel("share")}>
+              <Share2 size={16} aria-hidden /> Share
+            </button>
+            <AccountMenu user={user} users={users} />
+          </div>
+        </div>
+        {/* Inside the sticky header so it can't scroll out of view. */}
+        <div className="px-4">
+        {sync.conflict && (
+          <div role="alert" className="mx-auto mb-2 max-w-6xl rounded-xl border border-[var(--warn-line)] bg-[var(--warn-bg)] px-4 py-3 print:hidden">
+            <p className="font-medium">{sync.conflict.message}</p>
+            <p className="mt-1 text-sm">Your latest edits aren&apos;t saved. Choose which version to keep. The other one stays in version history.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className="btn btn-primary" onClick={() => sync.keepMine()}>Keep my version</button>
+              <button className="btn" onClick={() => sync.useTheirs().catch((e) => toast(errorMessage(e), "error"))}>Use their version</button>
+            </div>
+          </div>
+        )}
+        </div>
+        {canEdit && editor && (
+          <div className="mx-auto max-w-6xl px-3 pb-2">
+            <Toolbar editor={editor} />
+          </div>
+        )}
+      </header>
+
+      <main className="mx-auto max-w-[52rem] px-3 pb-24 pt-6 sm:px-6">
+        {sync.notice && !sync.conflict && (
+          <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--sheet)] px-4 py-2.5 text-sm print:hidden">
+            <span>{sync.notice}</span>
+            <button className="text-[var(--muted)] hover:text-[var(--ink)]" onClick={sync.dismissNotice}>Dismiss</button>
+          </div>
+        )}
+        {sync.role === "viewer" && (
+          <p className="mb-4 rounded-xl bg-[var(--hover)] px-4 py-2.5 text-sm print:hidden">
+            You can view this document. Ask {initial.owner.name} for edit access to make changes.
+          </p>
+        )}
+
+        <article className="print-sheet rounded-sm border border-[var(--line)] bg-[var(--sheet)] px-6 py-10 shadow-[0_1px_3px_var(--shadow),0_8px_24px_var(--shadow)] sm:px-16 sm:py-14">
+          <h1 className="mb-6 hidden font-serif text-3xl font-semibold print:block">{sync.remote.title}</h1>
+          <EditorContent editor={editor} />
+        </article>
+        <p className="mt-3 text-right text-xs text-[var(--muted)] print:hidden">
+          {words} {words === 1 ? "word" : "words"} · last edited by {sync.remote.updatedByName} {timeAgo(sync.remote.updatedAt)}
+        </p>
+      </main>
+
+      {panel === "share" && (
+        <ShareDialog documentId={initial.id} title={sync.remote.title} role={sync.role} user={user} users={users} onClose={() => setPanel(null)} />
+      )}
+      {panel === "history" && (
+        <HistoryPanel
+          documentId={initial.id}
+          onRestored={(document) => sync.replaceContent(document.content, document.version)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Renames on blur or Enter. Escape or an empty title puts the old one back. */
+function TitleField({ documentId, remoteTitle, editable }: { documentId: string; remoteTitle: string; editable: boolean }) {
+  const [value, setValue] = useState(remoteTitle);
+  const [saved, setSaved] = useState(remoteTitle);
+  const [focused, setFocused] = useState(false);
+
+  // Pick up a rename made by someone else, unless this person is mid-edit.
+  if (!focused && remoteTitle !== saved) {
+    setSaved(remoteTitle);
+    setValue(remoteTitle);
+  }
+
+  async function commit() {
+    setFocused(false);
+    const next = value.replace(/\s+/g, " ").trim();
+    if (next === saved) return setValue(saved);
+    if (!next) {
+      setValue(saved);
+      return toast("A document needs a title.", "error");
+    }
+    try {
+      await api(`/api/documents/${documentId}`, { method: "PATCH", json: { title: next } });
+      setSaved(next);
+      setValue(next);
+      document.title = `${next} · Inkwell`;
+    } catch (error) {
+      setValue(saved);
+      toast(errorMessage(error), "error");
+    }
+  }
+
+  useEffect(() => {
+    document.title = `${saved} · Inkwell`;
+  }, [saved]);
+
+  return (
+    <>
+      <label htmlFor="doc-title" className="sr-only">Document title</label>
+      <input
+        id="doc-title"
+        value={value}
+        readOnly={!editable}
+        maxLength={200}
+        onFocus={() => setFocused(true)}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") { setValue(saved); setTimeout(() => (document.activeElement as HTMLElement)?.blur()); }
+        }}
+        className="w-full truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-lg font-semibold hover:border-[var(--line)] focus:border-[var(--accent)] focus:bg-[var(--sheet)] focus:outline-none read-only:hover:border-transparent"
+      />
+    </>
+  );
+}
