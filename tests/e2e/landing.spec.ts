@@ -56,7 +56,8 @@ test("a demo visitor can go back to the landing page and return to the same demo
   await page.goto("/");
   await page.getByRole("button", { name: "Open the demo" }).click();
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
-  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Guest" })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Exit/ }).click();
   await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
   await page.getByRole("link", { name: "Back to demo" }).click();
   await expect(page.getByText("This demo is yours alone")).toBeVisible();

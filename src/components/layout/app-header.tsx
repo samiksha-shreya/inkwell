@@ -46,12 +46,15 @@ export function AccountMenu({ user, beforeSignOut }: { user: Account; beforeSign
     try {
       if (beforeSignOut && !(await beforeSignOut()) && !confirm("Your latest changes aren't saved. Sign out anyway?")) return;
       await api("/api/session", { method: "DELETE" });
-      router.push(user.demo ? "/" : "/login");
+      router.push("/login");
       router.refresh();
     } catch (error) {
       toast(errorMessage(error), "error");
     }
   }
+
+  // Demo visitors never signed in, so there's no account to manage. Their demo is still there if they come back.
+  if (user.demo) return <Link href="/" className="btn">Exit<span className="max-sm:sr-only">demo</span></Link>;
 
   return (
     <div className="relative" ref={ref}>
