@@ -1,0 +1,58 @@
+import type { JSONContent } from "@tiptap/core";
+
+export type Role = "owner" | "editor" | "viewer";
+export type ShareRole = Exclude<Role, "owner">;
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  title: string;
+  color: string;
+}
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  role: Role;
+  owner: User;
+  excerpt: string;
+  updatedAt: string;
+  updatedByName: string;
+  sharedWithCount: number;
+}
+
+export interface DocumentDetail {
+  id: string;
+  title: string;
+  content: JSONContent;
+  /** Increments on every content write. Clients send it back to detect conflicts. */
+  version: number;
+  role: Role;
+  owner: User;
+  updatedAt: string;
+  updatedByName: string;
+}
+
+export interface Collaborator {
+  user: User;
+  role: Role;
+}
+
+export interface SyncResult {
+  title: string;
+  version: number;
+  role: Role;
+  updatedByName: string;
+  updatedAt: string;
+  /** Present only when the server has a newer version than the client asked about. */
+  content?: JSONContent;
+  present: User[];
+}
+
+export interface VersionSummary {
+  id: string;
+  title: string;
+  authorName: string;
+  createdAt: string;
+}
