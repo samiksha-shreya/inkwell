@@ -68,6 +68,21 @@ const FILES = [
   `CREATE INDEX document_files_doc_idx ON document_files(document_id)`,
 ];
 
+const COMMENTS = [
+  `CREATE TABLE comments (
+    id uuid PRIMARY KEY,
+    document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    parent_id uuid REFERENCES comments(id) ON DELETE CASCADE,
+    author_id text NOT NULL REFERENCES users(id),
+    quote text NOT NULL,
+    body text NOT NULL,
+    resolved boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX comments_doc_idx ON comments(document_id, created_at)`,
+  `CREATE INDEX comments_parent_idx ON comments(parent_id)`,
+];
+
 async function runAll(tx: Queryable, statements: string[]) {
   for (const statement of statements) await tx.query(statement);
 }
@@ -84,4 +99,5 @@ export const MIGRATIONS: ((tx: Queryable) => Promise<void>)[] = [
     await tx.query("ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL");
   },
   (tx) => runAll(tx, FILES),
+  (tx) => runAll(tx, COMMENTS),
 ];

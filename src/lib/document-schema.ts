@@ -6,6 +6,7 @@ import { TableKit } from "@tiptap/extension-table";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
+import { CommentMark } from "./comment-mark";
 import { isSafeTextFormat, TextFormat } from "./text-format";
 
 export const ALIGNMENTS = ["left", "center", "right", "justify"];
@@ -27,6 +28,7 @@ export const documentExtensions = [
   TextAlign.configure({ types: ["heading", "paragraph"], alignments: ALIGNMENTS, defaultAlignment: null }),
   TextStyle,
   TextFormat,
+  CommentMark,
   StarterKit.configure({
     heading: { levels: [1, 2, 3] },
     link: { openOnClick: false, defaultProtocol: "https" },
@@ -46,6 +48,9 @@ const IMAGE_URL = /^(https:\/\/|\/api\/documents\/[0-9a-f-]{36}\/files\/[0-9a-f-
 const isUnsafeUrl = (url: unknown) =>
   /^(javascript|data|vbscript):/i.test(String(url ?? "").replace(/[\u0000-\u0020]/g, ""));
 
+const UUID = /^[0-9a-f-]{36}$/;
+// A cell that claims to span millions of columns would freeze everyone's editor.
+const isSpan = (value: unknown) => value === undefined || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 100);
 const isOptionalNumber = (value: unknown) => value == null || typeof value === "number";
 
 /** The schema checks structure. This checks the values that end up in URLs and styles. */
@@ -53,8 +58,10 @@ function hasSafeAttributes({ type, attrs, marks }: Node): boolean {
   if (type.name === "image" && !(IMAGE_URL.test(attrs.src) && isOptionalNumber(attrs.width) && isOptionalNumber(attrs.height))) return false;
   if (attrs.textAlign != null && !ALIGNMENTS.includes(attrs.textAlign)) return false;
   if (attrs.colwidth != null && !(Array.isArray(attrs.colwidth) && attrs.colwidth.every(isOptionalNumber))) return false;
+  if (!isSpan(attrs.colspan) || !isSpan(attrs.rowspan)) return false;
   return marks.every((mark) =>
     mark.type.name === "link" ? !isUnsafeUrl(mark.attrs.href)
+    : mark.type.name === "comment" ? UUID.test(mark.attrs.id)
     : mark.type.name === "textStyle" ? isSafeTextFormat(mark.attrs)
     : true,
   );

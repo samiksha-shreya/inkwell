@@ -48,6 +48,18 @@ export interface SyncResult {
   content?: JSONContent;
   present: User[];
   attachments: Attachment[];
+  comments: Comment[];
+}
+
+export interface Comment {
+  id: string;
+  /** Null for the first comment in a thread. */
+  parentId: string | null;
+  quote: string;
+  body: string;
+  resolved: boolean;
+  createdAt: string;
+  author: User;
 }
 
 export interface Attachment {

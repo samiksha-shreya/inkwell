@@ -3,7 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, RequestError } from "@/lib/api";
-import type { Attachment, DocumentDetail, Role, SyncResult, User } from "@/lib/types";
+import type { Attachment, Comment, DocumentDetail, Role, SyncResult, User } from "@/lib/types";
 
 /** `blocked` means the server refused the text, so retrying the same save is pointless. */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "retrying" | "blocked" | "conflict" | "lost-access";
@@ -49,12 +49,14 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   const conflictRef = useRef<Conflict | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const renamedAt = useRef(0);
+  const commentedAt = useRef(0);
 
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [conflict, setConflictState] = useState<Conflict | null>(null);
   const [role, setRole] = useState<Role>(initial.role);
   const [present, setPresent] = useState<User[]>([]);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [remote, setRemote] = useState({
     title: initial.title, updatedByName: initial.updatedByName, updatedAt: initial.updatedAt,
@@ -145,6 +147,12 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
     load(latest.content, latest.version);
   }, [editor, url, load]);
 
+  /** Call with the list a comment request returned. A heartbeat already on its way is older, so it's ignored. */
+  const updateComments = useCallback((next: Comment[]) => {
+    commentedAt.current = Date.now();
+    setComments(next);
+  }, []);
+
   const rename = useCallback(async (title: string) => {
     await api(url, { method: "PATCH", json: { title } });
     renamedAt.current = Date.now();
@@ -165,6 +173,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
         if (stopped) return;
         setPresent(result.present);
         setAttachments(result.attachments);
+        if (commentedAt.current <= startedAt) setComments(result.comments);
         setRole(result.role);
         setRemote((current) => ({
           title: renamedAt.current > startedAt ? current.title : result.title,
@@ -220,7 +229,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   }, [flush]);
 
   return {
-    status, conflict, role, present, remote, notice, attachments, setAttachments,
+    status, conflict, role, present, remote, notice, attachments, setAttachments, comments, updateComments,
     dismissNotice: () => setNotice(null),
     markDirty, flush, keepMine, acceptTheirs, rename, load,
   };

@@ -3,7 +3,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Baseline, Bold, Code, ImagePlus, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Baseline, Bold, Code, ImagePlus, Italic, Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Minus, Quote, Redo2, RemoveFormatting, Strikethrough, Table, Underline, Undo2,
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Popover } from "@/components/popover";
@@ -37,7 +37,9 @@ function ToolButton({
 
 const Divider = () => <span className="mx-1 h-5 w-px bg-[var(--line)]" aria-hidden />;
 
-export function Toolbar({ editor, onImages }: { editor: Editor; onImages: (files: File[]) => void }) {
+export function Toolbar({
+  editor, onImages, onComment,
+}: { editor: Editor; onImages: (files: File[]) => void; onComment: () => void }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const state = useEditorState({
     editor,
@@ -56,6 +58,7 @@ export function Toolbar({ editor, onImages }: { editor: Editor; onImages: (files
       ordered: e.isActive("orderedList"),
       checklist: e.isActive("taskList"),
       quote: e.isActive("blockquote"),
+      hasSelection: !e.state.selection.empty,
       inTable: e.isActive("table"),
       align: (["center", "right", "justify"] as const).find((align) => e.isActive({ textAlign: align })) ?? ("left" as const),
       format: e.getAttributes("textStyle") as { color?: string; highlight?: string; font?: string; size?: number },
@@ -71,6 +74,12 @@ export function Toolbar({ editor, onImages }: { editor: Editor; onImages: (files
 
   function setFormat(attrs: { color?: string | null; highlight?: string | null; font?: string | null; size?: number | null }) {
     chain().setMark("textStyle", attrs).removeEmptyTextStyle().run();
+  }
+
+  /** Keeps comments: they're attached to the text, but they aren't formatting. */
+  function clearFormatting() {
+    const marks = Object.keys(editor.schema.marks).filter((name) => name !== "comment");
+    marks.reduce((all, name) => all.unsetMark(name), chain()).clearNodes().run();
   }
 
   function setBlock(value: string) {
@@ -171,7 +180,10 @@ export function Toolbar({ editor, onImages }: { editor: Editor; onImages: (files
       <ToolButton label="Checklist" shortcut={`${mod}Shift+9`} active={state.checklist} onClick={() => chain().toggleTaskList().run()}><ListChecks size={17} /></ToolButton>
       <ToolButton label="Quote" shortcut={`${mod}Shift+B`} active={state.quote} onClick={() => chain().toggleBlockquote().run()}><Quote size={17} /></ToolButton>
       <ToolButton label="Divider line" onClick={() => chain().setHorizontalRule().run()}><Minus size={17} /></ToolButton>
-      <ToolButton label="Clear formatting" onClick={() => chain().unsetAllMarks().clearNodes().run()}><RemoveFormatting size={17} /></ToolButton>
+      <ToolButton label="Clear formatting" onClick={() => clearFormatting()}><RemoveFormatting size={17} /></ToolButton>
+
+      <Divider />
+      <ToolButton label="Comment" disabled={!state.hasSelection} onClick={onComment}><MessageSquarePlus size={17} /></ToolButton>
 
       {state.inTable && (
         // Floats, so the page doesn't move under the pointer when the cursor enters or leaves a table.

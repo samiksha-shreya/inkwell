@@ -4,7 +4,7 @@ import type { JSONContent } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
-  AlertTriangle, ArrowLeft, Check, CloudOff, Download, Eye, FileDown, History, Loader2, Printer, Share2,
+  AlertTriangle, ArrowLeft, Check, CloudOff, Download, Eye, FileDown, History, Loader2, MessageSquare, Printer, Share2,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +17,8 @@ import { api, errorMessage } from "@/lib/api";
 import { documentExtensions } from "@/lib/document-schema";
 import { ROLE_LABEL, timeAgo } from "@/lib/format";
 import { shrinkImage } from "@/lib/shrink-image";
-import type { Attachment, DocumentDetail, User } from "@/lib/types";
+import type { Attachment, Comment, DocumentDetail, User } from "@/lib/types";
+import { CommentsPanel } from "./comments-panel";
 import { HistoryPanel } from "./history-panel";
 import { ShareDialog } from "./share-dialog";
 import { Toolbar } from "./toolbar";
@@ -35,6 +36,9 @@ const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
 
 export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: User }) {
   const [panel, setPanel] = useState<"share" | "history" | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [activeThread, setActiveThread] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ id: string; quote: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const syncRef = useRef<{ markDirty: () => void; addFiles: (files: File[], at?: number) => void } | null>(null);
 
@@ -116,6 +120,50 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     }
   }
 
+  const threads = sync.comments.filter((comment) => !comment.parentId && !comment.resolved);
+  const highlighted = [...threads, ...(draft ? [draft] : [])].map(({ id }) => id);
+  const highlight = (id: string) => `.doc-prose [data-comment="${id}"]`;
+
+  function openDraft() {
+    if (!editor) return;
+    closeDraft();
+    const { from, to } = editor.state.selection;
+    const id = crypto.randomUUID();
+    // Marked before it's written, so the right text stays highlighted whatever happens to the selection.
+    editor.chain().setMeta("addToHistory", false).setMark("comment", { id }).run();
+    setDraft({ id, quote: editor.state.doc.textBetween(from, to, " ").slice(0, 300) || "Image" });
+    setActiveThread(null);
+    setCommentsOpen(true);
+  }
+
+  function closeDraft() {
+    if (!draft || !editor) return;
+    const { tr, doc, schema } = editor.state;
+    tr.removeMark(0, doc.content.size, schema.marks.comment.create({ id: draft.id })).setMeta("addToHistory", false);
+    editor.view.dispatch(tr);
+    setDraft(null);
+  }
+
+  async function startThread(body: string) {
+    if (!draft) return;
+    try {
+      sync.updateComments(await api<Comment[]>(`/api/documents/${initial.id}/comments`, { method: "POST", json: { ...draft, body } }));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+      throw error;
+    }
+    setDraft(null);
+    setActiveThread(draft.id);
+  }
+
+  /** Clicking highlighted text opens its thread. */
+  function openThreadAt(target: EventTarget) {
+    const id = (target as HTMLElement).closest<HTMLElement>("[data-comment]")?.dataset.comment;
+    if (!id || !threads.some((thread) => thread.id === id)) return;
+    setActiveThread(id);
+    setCommentsOpen(true);
+  }
+
   async function importInto(file: File) {
     const form = new FormData();
     form.append("file", file);
@@ -173,6 +221,10 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
                 </div>
               )}
             </div>
+            <button className="btn btn-ghost" onClick={() => setCommentsOpen(!commentsOpen)} aria-expanded={commentsOpen} aria-label={`Comments (${threads.length} open)`}>
+              <MessageSquare size={16} aria-hidden /> <span className="hidden sm:inline">Comments</span>
+              {threads.length > 0 && <span className="text-xs text-[var(--muted)]">{threads.length}</span>}
+            </button>
             {sync.role !== "viewer" && (
               <button className="btn btn-ghost" onClick={() => setPanel("history")}>
                 <History size={16} aria-hidden /> <span className="hidden sm:inline">History</span>
@@ -199,12 +251,19 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         </div>
         {canEdit && editor && (
           <div className="mx-auto max-w-6xl px-3 pb-2">
-            <Toolbar editor={editor} onImages={addFiles} />
+            <Toolbar editor={editor} onImages={addFiles} onComment={openDraft} />
           </div>
         )}
       </header>
 
-      <main className="mx-auto max-w-[52rem] px-3 pb-24 pt-6 sm:px-6">
+      {highlighted.length > 0 && (
+        <style>{`
+          ${highlighted.map(highlight).join(",")} { background: var(--comment); border-bottom: 2px solid var(--comment-line); cursor: pointer; }
+          ${activeThread ? `${highlight(activeThread)} { background: color-mix(in srgb, var(--comment-line) 45%, transparent); }` : ""}
+        `}</style>
+      )}
+      <div className="flex justify-center">
+      <main className="min-w-0 max-w-[52rem] flex-1 px-3 pb-24 pt-6 sm:px-6">
         {sync.notice && !sync.conflict && (
           <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--sheet)] px-4 py-2.5 text-sm print:hidden">
             <span>{sync.notice}</span>
@@ -219,7 +278,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
 
         <article className="print-sheet rounded-sm border border-[var(--line)] bg-[var(--sheet)] px-6 py-10 shadow-[0_1px_3px_var(--shadow),0_8px_24px_var(--shadow)] sm:px-16 sm:py-14">
           <h1 className="mb-6 hidden font-serif text-3xl font-semibold print:block">{sync.remote.title}</h1>
-          <EditorContent editor={editor} />
+          <EditorContent editor={editor} onClick={(e) => openThreadAt(e.target)} />
         </article>
         <p className="mt-3 text-right text-xs text-[var(--muted)] print:hidden">
           {words} {words === 1 ? "word" : "words"} · last edited by {sync.remote.updatedByName} {timeAgo(sync.remote.updatedAt)}
@@ -231,6 +290,25 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
           onRemoved={(id) => sync.setAttachments((current) => current.filter((a) => a.id !== id))}
         />
       </main>
+      {commentsOpen && (
+        <CommentsPanel
+          documentId={initial.id}
+          comments={sync.comments}
+          active={activeThread}
+          draftQuote={draft?.quote ?? null}
+          user={user}
+          canEdit={canEdit}
+          onActivate={(id) => {
+            setActiveThread(id);
+            document.querySelector(highlight(id))?.scrollIntoView({ block: "center", behavior: "smooth" });
+          }}
+          onStartThread={startThread}
+          onCancelDraft={closeDraft}
+          onChange={sync.updateComments}
+          onClose={() => { setCommentsOpen(false); setActiveThread(null); closeDraft(); }}
+        />
+      )}
+      </div>
 
       {panel === "share" && (
         <ShareDialog documentId={initial.id} title={sync.remote.title} role={sync.role} user={user} onClose={() => setPanel(null)} />

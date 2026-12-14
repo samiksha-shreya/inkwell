@@ -199,7 +199,7 @@ async function replaceContent(
 /** Heartbeat: records that this person is here and returns anything they're missing. */
 export async function syncDocument(
   db: Queryable, userId: string, id: string, knownVersion: number,
-): Promise<Omit<SyncResult, "attachments">> {
+): Promise<Omit<SyncResult, "attachments" | "comments">> {
   const role = await requireRole(db, id, userId, ANY);
   const [document] = await db.query<{
     title: string; version: number; updated_at: unknown; updated_by_name: string; content: JSONContent | null;
