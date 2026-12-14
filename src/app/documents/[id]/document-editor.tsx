@@ -30,7 +30,7 @@ const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
   "lost-access": { label: "Not saved", icon: <AlertTriangle size={14} /> },
 };
 
-export function DocumentEditor({ initial, user, users }: { initial: DocumentDetail; user: User; users: User[] }) {
+export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: User }) {
   const [panel, setPanel] = useState<"share" | "history" | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const syncRef = useRef<{ markDirty: () => void } | null>(null);
@@ -123,7 +123,7 @@ export function DocumentEditor({ initial, user, users }: { initial: DocumentDeta
             <button className="btn btn-primary" onClick={() => setPanel("share")}>
               <Share2 size={16} aria-hidden /> Share
             </button>
-            <AccountMenu user={user} users={users} />
+            <AccountMenu user={user} />
           </div>
         </div>
         {/* Inside the sticky header so it can't scroll out of view. */}
@@ -169,7 +169,7 @@ export function DocumentEditor({ initial, user, users }: { initial: DocumentDeta
       </main>
 
       {panel === "share" && (
-        <ShareDialog documentId={initial.id} title={sync.remote.title} role={sync.role} user={user} users={users} onClose={() => setPanel(null)} />
+        <ShareDialog documentId={initial.id} title={sync.remote.title} role={sync.role} user={user} onClose={() => setPanel(null)} />
       )}
       {panel === "history" && (
         <HistoryPanel

@@ -1,4 +1,7 @@
-export const SCHEMA = [
+import type { Queryable } from "./db";
+import { seedDocuments, setTestAccountPasswords } from "./seed";
+
+const INITIAL_SCHEMA = [
   `CREATE TABLE users (
     id text PRIMARY KEY,
     name text NOT NULL,
@@ -41,4 +44,28 @@ export const SCHEMA = [
     last_seen timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (document_id, user_id)
   )`,
+];
+
+const ACCOUNTS = [
+  `ALTER TABLE users ADD COLUMN password_hash text`,
+  `ALTER TABLE users ADD COLUMN failed_logins integer NOT NULL DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN locked_until timestamptz`,
+  `ALTER TABLE users DROP COLUMN title`,
+];
+
+async function runAll(tx: Queryable, statements: string[]) {
+  for (const statement of statements) await tx.query(statement);
+}
+
+/** Applied in order, once each. Only ever append to this list. */
+export const MIGRATIONS: ((tx: Queryable) => Promise<void>)[] = [
+  async (tx) => {
+    await runAll(tx, INITIAL_SCHEMA);
+    await seedDocuments(tx);
+  },
+  async (tx) => {
+    await runAll(tx, ACCOUNTS);
+    await setTestAccountPasswords(tx);
+    await tx.query("ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL");
+  },
 ];

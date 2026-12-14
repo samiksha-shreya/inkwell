@@ -1,6 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { SCHEMA } from "./schema";
-import { seed } from "./seed";
+import { MIGRATIONS } from "./schema";
 
 export type Row = Record<string, unknown>;
 
@@ -55,21 +54,28 @@ async function connectEmbedded(dataDir?: string): Promise<Database> {
   };
 }
 
-async function migrate(db: Database) {
-  const [state] = await db.query<{ ready: boolean }>(
-    "SELECT to_regclass('public.schema_ready') IS NOT NULL AS ready",
+async function schemaVersion(db: Queryable): Promise<number> {
+  const [found] = await db.query<{ versioned: boolean; initial: boolean }>(
+    `SELECT to_regclass('public.schema_version') IS NOT NULL AS versioned,
+            to_regclass('public.schema_ready') IS NOT NULL AS initial`,
   );
-  if (state.ready) return;
+  // The first release marked itself with schema_ready instead of a version number.
+  if (!found.versioned) return found.initial ? 1 : 0;
+  const [row] = await db.query<{ version: number }>("SELECT version FROM schema_version");
+  return row.version;
+}
+
+async function migrate(db: Database) {
+  if ((await schemaVersion(db)) >= MIGRATIONS.length) return;
   await db.transaction(async (tx) => {
     // Two cold starts may arrive together; the lock makes the second one wait.
     await tx.query("SELECT pg_advisory_xact_lock(718281828)");
-    const [again] = await tx.query<{ ready: boolean }>(
-      "SELECT to_regclass('public.schema_ready') IS NOT NULL AS ready",
-    );
-    if (again.ready) return;
-    for (const statement of SCHEMA) await tx.query(statement);
-    await seed(tx);
-    await tx.query("CREATE TABLE schema_ready (created_at timestamptz NOT NULL DEFAULT now())");
+    const current = await schemaVersion(tx);
+    if (current >= MIGRATIONS.length) return;
+    for (const migration of MIGRATIONS.slice(current)) await migration(tx);
+    await tx.query("CREATE TABLE IF NOT EXISTS schema_version (version integer NOT NULL)");
+    await tx.query("DELETE FROM schema_version");
+    await tx.query("INSERT INTO schema_version (version) VALUES ($1)", [MIGRATIONS.length]);
   });
 }
 

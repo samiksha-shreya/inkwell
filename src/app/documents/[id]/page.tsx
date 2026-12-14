@@ -4,15 +4,14 @@ import { AppHeader } from "@/components/app-header";
 import { getDatabase } from "@/lib/server/db";
 import { getDocument } from "@/lib/server/documents";
 import { ApiError } from "@/lib/server/errors";
-import { currentUser, listUsers } from "@/lib/server/session";
+import { currentUser } from "@/lib/server/session";
 import type { DocumentDetail } from "@/lib/types";
 import { DocumentEditor } from "./document-editor";
 
 export default async function DocumentPage({ params }: PageProps<"/documents/[id]">) {
   const user = await currentUser();
-  if (!user) redirect("/login");
   const { id } = await params;
-  const users = await listUsers();
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/documents/${id}`)}`);
 
   let document: DocumentDetail | null = null;
   try {
@@ -24,7 +23,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   if (!document) {
     return (
       <>
-        <AppHeader user={user} users={users} />
+        <AppHeader user={user} />
         <main className="mx-auto max-w-md px-4 py-24 text-center">
           <h1 className="text-xl font-semibold">You can&apos;t open this document</h1>
           <p className="mt-2 text-[var(--muted)]">
@@ -36,5 +35,5 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
     );
   }
 
-  return <DocumentEditor key={`${user.id}:${id}`} initial={document} user={user} users={users} />;
+  return <DocumentEditor key={`${user.id}:${id}`} initial={document} user={user} />;
 }

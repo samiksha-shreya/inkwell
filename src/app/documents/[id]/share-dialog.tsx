@@ -11,8 +11,8 @@ import { ROLE_LABEL } from "@/lib/format";
 import type { Collaborator, Role, ShareRole, User } from "@/lib/types";
 
 export function ShareDialog({
-  documentId, title, role, user, users, onClose,
-}: { documentId: string; title: string; role: Role; user: User; users: User[]; onClose: () => void }) {
+  documentId, title, role, user, onClose,
+}: { documentId: string; title: string; role: Role; user: User; onClose: () => void }) {
   const router = useRouter();
   const [collaborators, setCollaborators] = useState<Collaborator[] | null>(null);
   const [email, setEmail] = useState("");
@@ -26,8 +26,6 @@ export function ShareDialog({
   useEffect(() => {
     api<Collaborator[]>(url).then(setCollaborators, (e) => setError(errorMessage(e)));
   }, [url]);
-
-  const suggestions = users.filter((u) => !collaborators?.some((c) => c.user.id === u.id));
 
   async function grant(targetEmail: string, targetRole: ShareRole) {
     setBusy(true);
@@ -46,7 +44,7 @@ export function ShareDialog({
   async function invite(event: React.FormEvent) {
     event.preventDefault();
     const value = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(value)) return setError("Enter an email address, like ben@inkwell.test.");
+    if (!/^\S+@\S+\.\S+$/.test(value)) return setError("Enter an email address, like name@example.com.");
     if (await grant(value, newRole)) {
       toast(`Shared with ${value}.`);
       setEmail("");
@@ -78,20 +76,17 @@ export function ShareDialog({
   return (
     <Modal title={`Share "${title}"`} onClose={onClose}>
       {isOwner ? (
-        <form onSubmit={invite} className="flex flex-wrap gap-2">
+        <form onSubmit={invite} noValidate className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="share-email">Email address</label>
           <input
             id="share-email"
             className="input min-w-0 flex-1"
+            type="email"
             placeholder="Add people by email"
-            list="share-suggestions"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoFocus
           />
-          <datalist id="share-suggestions">
-            {suggestions.map((u) => <option key={u.id} value={u.email}>{u.name}</option>)}
-          </datalist>
           <label className="sr-only" htmlFor="share-role">Access</label>
           <select id="share-role" className="input w-auto" value={newRole} onChange={(e) => setNewRole(e.target.value as ShareRole)}>
             <option value="editor">Can edit</option>
@@ -103,11 +98,6 @@ export function ShareDialog({
         <p className="rounded-lg bg-[var(--hover)] px-3 py-2 text-sm">Only the owner can change who has access.</p>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
-      {isOwner && suggestions.length > 0 && (
-        <p className="mt-2 text-xs text-[var(--muted)]">
-          Demo accounts: {suggestions.map((u) => u.email).join(", ")}
-        </p>
-      )}
 
       <h3 className="mb-2 mt-5 text-sm font-medium">People with access</h3>
       {!collaborators ? (

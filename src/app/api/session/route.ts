@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ApiError } from "@/lib/server/errors";
+import { signIn } from "@/lib/server/accounts";
+import { getDatabase } from "@/lib/server/db";
 import { errorResponse } from "@/lib/server/route";
-import { endSession, listUsers, startSession } from "@/lib/server/session";
+import { endSession, startSession } from "@/lib/server/session";
 
-const body = z.object({ userId: z.string() });
+const credentials = z.object({ email: z.string().trim().max(320), password: z.string().max(200) });
 
-/** Demo sign-in: pick a seeded person. There is deliberately no password. */
 export async function POST(request: Request) {
   try {
-    const { userId } = body.parse(await request.json());
-    const users = await listUsers();
-    if (!users.some((user) => user.id === userId)) throw new ApiError(404, "That demo account doesn't exist.");
-    await startSession(userId);
+    const { email, password } = credentials.parse(await request.json());
+    const user = await signIn(await getDatabase(), email, password);
+    await startSession(user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return errorResponse(error);

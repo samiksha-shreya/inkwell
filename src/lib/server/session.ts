@@ -38,11 +38,6 @@ export async function currentUser(): Promise<User | null> {
     return null; // Expired or tampered with: treat as signed out.
   }
   const db = await getDatabase();
-  const [user] = await db.query<User>("SELECT id, name, email, title, color FROM users WHERE id = $1", [userId]);
+  const [user] = await db.query<User>("SELECT id, name, email, color FROM users WHERE id = $1", [userId]);
   return user ?? null;
-}
-
-export async function listUsers(): Promise<User[]> {
-  const db = await getDatabase();
-  return db.query<User>("SELECT id, name, email, title, color FROM users ORDER BY name");
 }

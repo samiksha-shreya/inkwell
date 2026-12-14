@@ -1,11 +1,15 @@
 import { markdownToDocument } from "./convert";
 import type { Queryable } from "./db";
+import { hashPassword } from "./passwords";
 
-export const SEED_USERS = [
-  { id: "alice", name: "Alice Chen", email: "alice@inkwell.test", title: "Product lead", color: "#9f3a1d" },
-  { id: "ben", name: "Ben Ortiz", email: "ben@inkwell.test", title: "Engineer", color: "#1f5f8b" },
-  { id: "priya", name: "Priya Nair", email: "priya@inkwell.test", title: "Designer", color: "#5b4a9c" },
-  { id: "sam", name: "Sam Okafor", email: "sam@inkwell.test", title: "Operations", color: "#2f6b4a" },
+/** Shared, documented accounts so reviewers can try sharing without registering twice. */
+const TEST_PASSWORD = "inkwell-review";
+
+const TEST_USERS = [
+  { id: "alice", name: "Alice Chen", email: "alice@inkwell.test", color: "#9f3a1d" },
+  { id: "ben", name: "Ben Ortiz", email: "ben@inkwell.test", color: "#1f5f8b" },
+  { id: "priya", name: "Priya Nair", email: "priya@inkwell.test", color: "#5b4a9c" },
+  { id: "sam", name: "Sam Okafor", email: "sam@inkwell.test", color: "#2f6b4a" },
 ];
 
 const SEED_DOCUMENTS = [
@@ -59,10 +63,10 @@ Five conversations, all with team leads.
   },
 ];
 
-export async function seed(tx: Queryable) {
-  for (const user of SEED_USERS) {
+export async function seedDocuments(tx: Queryable) {
+  for (const user of TEST_USERS) {
     await tx.query("INSERT INTO users (id, name, email, title, color) VALUES ($1, $2, $3, $4, $5)", [
-      user.id, user.name, user.email, user.title, user.color,
+      user.id, user.name, user.email, "", user.color,
     ]);
   }
   for (const document of SEED_DOCUMENTS) {
@@ -73,5 +77,11 @@ export async function seed(tx: Queryable) {
     for (const [userId, role] of document.shares) {
       await tx.query("INSERT INTO document_shares (document_id, user_id, role) VALUES ($1, $2, $3)", [id, userId, role]);
     }
+  }
+}
+
+export async function setTestAccountPasswords(tx: Queryable) {
+  for (const user of TEST_USERS) {
+    await tx.query("UPDATE users SET password_hash = $2 WHERE id = $1", [user.id, await hashPassword(TEST_PASSWORD)]);
   }
 }

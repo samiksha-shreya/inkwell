@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createAccount } from "@/lib/server/accounts";
+import { getDatabase } from "@/lib/server/db";
+import { ApiError } from "@/lib/server/errors";
+import { errorResponse } from "@/lib/server/route";
+import { startSession } from "@/lib/server/session";
+
+const registration = z.object({
+  name: z.string().trim().min(1, "Enter your name.").max(80, "Names can be up to 80 characters."),
+  email: z.string().trim().max(320).pipe(z.email("Enter a valid email address.")),
+  password: z.string().min(8, "Use at least 8 characters for your password.").max(200, "That password is too long."),
+});
+
+/** Creates an account and signs the person in. */
+export async function POST(request: Request) {
+  try {
+    const input = registration.safeParse(await request.json());
+    if (!input.success) throw new ApiError(400, input.error.issues[0].message);
+    const user = await createAccount(await getDatabase(), input.data);
+    await startSession(user.id);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
