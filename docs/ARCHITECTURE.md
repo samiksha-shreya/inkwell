@@ -78,7 +78,7 @@ Each open page also checks in every 4 seconds. That one request brings back othe
 - Invitations, public links and password reset
 - Rate limits, pagination of the documents list, and a check on how large a `.docx` becomes once unzipped
 
-## With another 2–4 hours
+## Next
 
 1. Simultaneous editing with Yjs and a hosted WebSocket provider
 2. Optional email addresses, for password reset and invitations

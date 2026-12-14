@@ -18,11 +18,11 @@ test("images and attachments reach the people a document is shared with", async 
     const data = new DataTransfer();
     data.items.add(new File([bytes], "pasted.png", { type: "image/png" }));
     element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, readFileSync("docs/samples/signups-chart.png").toString("base64"));
+  }, readFileSync("tests/fixtures/signups-chart.png").toString("base64"));
   await expect(body(alice).locator("img")).toHaveCount(2);
   await expectSaved(alice);
 
-  await alice.locator('input[aria-label="Attach a file"]').setInputFiles("docs/samples/vendor-review.docx");
+  await alice.locator('input[aria-label="Attach a file"]').setInputFiles("tests/fixtures/vendor-review.docx");
   await expect(alice.getByRole("link", { name: /vendor-review.docx/ })).toBeVisible();
 
   const ben = await signInAs(browser, "ben");
@@ -31,7 +31,7 @@ test("images and attachments reach the people a document is shared with", async 
   for (const image of await body(ben).locator("img").all()) await expect.poll(() => image.evaluate(loaded)).toBe(true);
   const download = ben.waitForEvent("download");
   await ben.getByRole("link", { name: /vendor-review.docx/ }).click();
-  expect(readFileSync(await (await download).path())).toEqual(readFileSync("docs/samples/vendor-review.docx"));
+  expect(readFileSync(await (await download).path())).toEqual(readFileSync("tests/fixtures/vendor-review.docx"));
 
   // Someone without access can't fetch the image directly.
   const source = await body(ben).locator("img").first().getAttribute("src");

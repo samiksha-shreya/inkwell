@@ -2,7 +2,7 @@ import { markdownToDocument } from "@/server/conversion/convert";
 import type { Queryable } from "./client";
 import { hashPassword } from "@/server/auth/passwords";
 
-/** Shared, documented accounts so reviewers can try sharing without registering twice. */
+/** Shared, documented accounts so anyone can try sharing without registering twice. */
 const TEST_PASSWORD = "inkwell-review";
 
 const TEST_USERS = [

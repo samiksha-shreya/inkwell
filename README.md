@@ -27,7 +27,7 @@ To see sharing from both sides, create your own account or use these test accoun
 3. Select some text as Alice and choose **Comment**. Reply as Ben, then resolve it.
 4. Type in both windows at the same moment. One person gets a choice: **Keep my version** or **Use their version**. The other version goes to **History**.
 5. As Alice, click **Share** and add `sam`, or an account you created.
-6. Import a file from the documents page, or drop it anywhere on that page. There are samples in [`docs/samples/`](docs/samples).
+6. Import a file from the documents page, or drop it anywhere on that page. [`tests/fixtures/`](tests/fixtures) has some to try.
 
 ## What works
 
@@ -60,7 +60,8 @@ src/
 tests/
   integration/  services against a real in-memory Postgres
   e2e/          browser tests
-docs/           architecture, AI workflow and sample files
+  fixtures/     sample files the tests import
+docs/           architecture
 ```
 
 ## Run locally
@@ -88,6 +89,4 @@ Vercel (Hobby) with Neon Postgres (free plan). Production needs two settings: `D
 ## More
 
 - [Architecture and trade-offs](docs/ARCHITECTURE.md)
-- [How AI was used](docs/AI_WORKFLOW.md)
-- [What's in this submission](SUBMISSION.md)
 - [Issue log](https://github.com/samiksha-shreya/inkwell/issues?q=is%3Aissue): every bug found, and what was left out on purpose

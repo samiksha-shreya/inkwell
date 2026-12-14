@@ -49,7 +49,7 @@ test("commenting just after someone else's edit isn't a conflict", async ({ brow
 test("an image copied from another document is copied into this one", async ({ browser }) => {
   const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Source ${Date.now()}`);
-  await alice.locator('input[aria-label="Insert image"]').setInputFiles("docs/samples/signups-chart.png");
+  await alice.locator('input[aria-label="Insert image"]').setInputFiles("tests/fixtures/signups-chart.png");
   const source = await body(alice).locator("img").getAttribute("src");
   await expectSaved(alice);
   await newDocument(alice, `Target ${Date.now()}`);
