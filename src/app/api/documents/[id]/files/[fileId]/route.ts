@@ -1,6 +1,6 @@
-import { disposition } from "@/lib/server/download";
-import { readFile, removeAttachment } from "@/lib/server/files";
-import { route } from "@/lib/server/route";
+import { disposition } from "@/server/http/download";
+import { readFile, removeAttachment } from "@/server/documents/files";
+import { route } from "@/server/http/route";
 
 type Params = { id: string; fileId: string };
 

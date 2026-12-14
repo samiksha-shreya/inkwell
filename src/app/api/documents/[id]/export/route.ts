@@ -1,7 +1,7 @@
-import { documentToMarkdown } from "@/lib/server/convert";
-import { disposition } from "@/lib/server/download";
-import { getDocument } from "@/lib/server/documents";
-import { route } from "@/lib/server/route";
+import { documentToMarkdown } from "@/server/conversion/convert";
+import { disposition } from "@/server/http/download";
+import { getDocument } from "@/server/documents/documents";
+import { route } from "@/server/http/route";
 
 export const GET = route<{ id: string }>(async ({ db, user, params, request }) => {
   const { title, content } = await getDocument(db, user.id, params.id);

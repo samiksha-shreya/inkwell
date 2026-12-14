@@ -1,5 +1,5 @@
-import { getVersion, restoreVersion } from "@/lib/server/documents";
-import { route } from "@/lib/server/route";
+import { getVersion, restoreVersion } from "@/server/documents/documents";
+import { route } from "@/server/http/route";
 
 type Params = { id: string; versionId: string };
 

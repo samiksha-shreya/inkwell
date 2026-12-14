@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createAccount } from "@/lib/server/accounts";
-import { getDatabase } from "@/lib/server/db";
-import { ApiError } from "@/lib/server/errors";
-import { errorResponse } from "@/lib/server/route";
-import { startSession } from "@/lib/server/session";
+import { createAccount } from "@/server/auth/accounts";
+import { getDatabase } from "@/server/db/client";
+import { ApiError } from "@/server/http/errors";
+import { errorResponse } from "@/server/http/route";
+import { startSession } from "@/server/auth/session";
 
 const registration = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(80, "Names can be up to 80 characters."),

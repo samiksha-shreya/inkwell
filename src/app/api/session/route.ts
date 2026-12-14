@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { signIn } from "@/lib/server/accounts";
-import { getDatabase } from "@/lib/server/db";
-import { errorResponse } from "@/lib/server/route";
-import { endSession, startSession } from "@/lib/server/session";
+import { signIn } from "@/server/auth/accounts";
+import { getDatabase } from "@/server/db/client";
+import { errorResponse } from "@/server/http/route";
+import { endSession, startSession } from "@/server/auth/session";
 
 const credentials = z.object({ email: z.string().trim().max(320), password: z.string().max(200) });
 

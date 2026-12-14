@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { deleteComment, listComments, resolveThread } from "@/lib/server/comments";
-import { route } from "@/lib/server/route";
+import { deleteComment, listComments, resolveThread } from "@/server/documents/comments";
+import { route } from "@/server/http/route";
 
 type Params = { id: string; commentId: string };
 

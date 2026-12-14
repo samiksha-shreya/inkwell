@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Source_Serif_4 } from "next/font/google";
-import { Toaster } from "@/components/toast";
+import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
 const sans = Inter({ variable: "--font-ui", subsets: ["latin"] });

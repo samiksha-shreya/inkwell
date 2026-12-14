@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { listComments } from "@/lib/server/comments";
-import { syncDocument } from "@/lib/server/documents";
-import { listAttachments } from "@/lib/server/files";
-import { route } from "@/lib/server/route";
+import { listComments } from "@/server/documents/comments";
+import { syncDocument } from "@/server/documents/documents";
+import { listAttachments } from "@/server/documents/files";
+import { route } from "@/server/http/route";
 
 const body = z.object({ version: z.number().int().nonnegative() });
 

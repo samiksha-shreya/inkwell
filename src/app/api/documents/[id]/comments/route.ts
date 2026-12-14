@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { addComment, listComments } from "@/lib/server/comments";
-import { route } from "@/lib/server/route";
+import { addComment, listComments } from "@/server/documents/comments";
+import { route } from "@/server/http/route";
 
 const noNul = (text: string) => !text.includes("\u0000");
 const comment = z.object({

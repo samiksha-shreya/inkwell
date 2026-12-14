@@ -1,5 +1,5 @@
-import { addFile } from "@/lib/server/files";
-import { readUpload, route } from "@/lib/server/route";
+import { addFile } from "@/server/documents/files";
+import { readUpload, route } from "@/server/http/route";
 import { MAX_FILE_BYTES, MAX_FILE_LABEL } from "@/lib/upload-limits";
 
 export const POST = route<{ id: string }>(async ({ db, user, params, request }) => {

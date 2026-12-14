@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { listCollaborators, removeCollaborator, shareDocument } from "@/lib/server/documents";
-import { route } from "@/lib/server/route";
+import { listCollaborators, removeCollaborator, shareDocument } from "@/server/documents/documents";
+import { route } from "@/server/http/route";
 
 type Params = { id: string };
 

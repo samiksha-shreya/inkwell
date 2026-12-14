@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { importFile } from "@/lib/server/convert";
-import { convertForDocument, createFromImport } from "@/lib/server/files";
-import { readUpload, route } from "@/lib/server/route";
+import { importFile } from "@/server/conversion/convert";
+import { convertForDocument, createFromImport } from "@/server/documents/files";
+import { readUpload, route } from "@/server/http/route";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits";
 
 /**
