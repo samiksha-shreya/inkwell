@@ -95,6 +95,8 @@ const USERNAMES = [
    ) names WHERE names.id = users.id`,
 ];
 
+const DEMO_ACCOUNTS = [`ALTER TABLE users ADD COLUMN demo_until timestamptz`];
+
 async function runAll(tx: Queryable, statements: string[]) {
   for (const statement of statements) await tx.query(statement);
 }
@@ -113,4 +115,5 @@ export const MIGRATIONS: ((tx: Queryable) => Promise<void>)[] = [
   (tx) => runAll(tx, FILES),
   (tx) => runAll(tx, COMMENTS),
   (tx) => runAll(tx, USERNAMES),
+  (tx) => runAll(tx, DEMO_ACCOUNTS),
 ];

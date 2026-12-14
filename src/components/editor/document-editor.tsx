@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AccountMenu } from "@/components/layout/app-header";
+import { AccountMenu, DemoNotice } from "@/components/layout/app-header";
 import { Attachments } from "./attachments";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
@@ -18,7 +18,7 @@ import { api, errorMessage } from "@/lib/api";
 import { documentExtensions } from "@/lib/editor/document-schema";
 import { ROLE_LABEL, timeAgo } from "@/lib/format";
 import { shrinkImage } from "@/lib/shrink-image";
-import type { Attachment, Comment, DocumentDetail, User } from "@/lib/types";
+import type { Account, Attachment, Comment, DocumentDetail } from "@/lib/types";
 import { CommentsPanel } from "./comments-panel";
 import { HistoryPanel } from "./history-panel";
 import { ShareDialog } from "./share-dialog";
@@ -35,7 +35,7 @@ const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
   "lost-access": { label: "Not saved", icon: <AlertTriangle size={14} /> },
 };
 
-export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: User }) {
+export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: Account }) {
   const [panel, setPanel] = useState<"share" | "history" | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [activeThread, setActiveThread] = useState<string | null>(null);
@@ -213,6 +213,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)] print:hidden">
+        {user.demo && <DemoNotice />}
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <Link href="/documents" className="rounded-md p-1.5 hover:bg-[var(--hover)]" aria-label="Back to documents"><ArrowLeft size={18} /></Link>
           <div className="min-w-0 flex-1">

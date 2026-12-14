@@ -1,15 +1,14 @@
 "use client";
 
-import { FileText, Plus, Search, Trash2, Users } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type DragEvent } from "react";
-import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 import { ACCEPT_HINT, precheckFile, UploadButton } from "@/components/ui/upload-button";
 import { api, errorMessage } from "@/lib/api";
-import { ROLE_LABEL, timeAgo } from "@/lib/format";
 import type { DocumentSummary } from "@/lib/types";
+import { DocumentCard, FilterTabs } from "./document-card";
 
 type Filter = "all" | "owned" | "shared";
 
@@ -84,11 +83,8 @@ export function DocumentList({ documents: initial }: { documents: DocumentSummar
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
       onDrop={onDrop}
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">Import {ACCEPT_HINT}, or drop a file anywhere on this page.</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-serif text-4xl font-semibold tracking-tight">Documents</h1>
         <div className="flex gap-2">
           <UploadButton label="Import file" onFile={importFile} />
           <button className="btn btn-primary" onClick={createDocument} disabled={creating}>
@@ -97,65 +93,35 @@ export function DocumentList({ documents: initial }: { documents: DocumentSummar
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
-        <div role="tablist" aria-label="Filter documents" className="-mb-px flex gap-1">
-          {tabs.map(([id, label, count]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={filter === id}
-              onClick={() => setFilter(id)}
-              className={`border-b-2 px-3 py-2 text-sm ${filter === id ? "border-[var(--accent)] font-medium text-[var(--ink)]" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}
-            >
-              {label} <span className="ml-1 rounded-full bg-[var(--hover)] px-1.5 text-xs">{count}</span>
-            </button>
-          ))}
-        </div>
-        <label className="relative mb-2 w-full sm:w-64">
-          <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <FilterTabs tabs={tabs} value={filter} onChange={setFilter} />
+        <label className="relative w-full sm:w-64">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
           <span className="sr-only">Search documents</span>
-          <input className="input pl-8" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="input rounded-full pl-9" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
 
       {visible.length === 0 ? (
         <EmptyState filter={filter} searching={query.trim() !== ""} />
       ) : (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((document) => (
-            <li key={document.id} className="group relative flex flex-col rounded-xl border border-[var(--line)] bg-[var(--sheet)] p-4 shadow-sm transition hover:border-[var(--accent)] hover:shadow-md">
-              <Link href={`/documents/${document.id}`} className="absolute inset-0 rounded-xl" aria-label={`Open ${document.title}`} />
-              <div className="flex items-start gap-2">
-                <FileText size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden />
-                <h2 className="line-clamp-2 flex-1 font-medium">{document.title}</h2>
-                {document.role === "owner" && (
-                  <button
-                    onClick={() => deleteDocument(document)}
-                    className="relative z-10 rounded p-1 text-[var(--muted)] opacity-0 hover:bg-[var(--hover)] hover:text-[var(--danger)] focus:opacity-100 group-hover:opacity-100"
-                    aria-label={`Delete ${document.title}`}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
-              </div>
-              <p className="mt-2 line-clamp-3 min-h-[3.75rem] font-serif text-sm text-[var(--muted)]">
-                {document.excerpt || <em>Empty document</em>}
-              </p>
-              <div className="mt-3 flex items-center gap-2 text-xs text-[var(--muted)]">
-                {document.role === "owner" ? (
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">
-                    Owned by you{document.sharedWithCount > 0 && <> · <Users size={11} className="inline" aria-label="shared with" /> {document.sharedWithCount}</>}
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1.5 rounded-full bg-[var(--hover)] px-2 py-0.5 font-medium text-[var(--ink)]">
-                    <Avatar user={document.owner} size={14} /> Shared by {document.owner.name.split(" ")[0]} · {ROLE_LABEL[document.role]}
-                  </span>
-                )}
-                <span className="ml-auto" title={new Date(document.updatedAt).toLocaleString()}>
-                  {timeAgo(document.updatedAt)}
-                </span>
-              </div>
-            </li>
+        <ul key={filter} className="mt-7 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
+          {visible.map((document, index) => (
+            <DocumentCard
+              key={document.id}
+              document={document}
+              index={index}
+              action={<Link href={`/documents/${document.id}`} className="absolute inset-0 rounded-xl" aria-label={`Open ${document.title}`} />}
+              menu={document.role === "owner" && (
+                <button
+                  onClick={() => deleteDocument(document)}
+                  className="relative z-10 rounded p-0.5 text-[var(--muted)] opacity-0 hover:text-[var(--danger)] focus:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+                  aria-label={`Delete ${document.title}`}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            />
           ))}
         </ul>
       )}

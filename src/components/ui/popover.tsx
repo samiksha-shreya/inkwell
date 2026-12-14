@@ -36,7 +36,7 @@ export function Popover({
 
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className={buttonClass} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={`${open ? "" : "tip"} ${buttonClass}`} aria-label={label} data-tip={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         {trigger}
       </button>
       {open && (

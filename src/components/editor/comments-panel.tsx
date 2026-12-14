@@ -134,7 +134,7 @@ const Quote = ({ text }: { text: string }) => (
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); onClick(); }} className="rounded-md p-1 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]">
+    <button type="button" aria-label={label} data-tip={label} data-tip-side="left" onClick={(e) => { e.stopPropagation(); onClick(); }} className="tip rounded-md p-1 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]">
       {children}
     </button>
   );

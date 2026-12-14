@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
-import type { User } from "@/lib/types";
+import type { Account } from "@/lib/types";
 import { getDatabase } from "@/server/db/client";
 
 const COOKIE = "inkwell_session";
@@ -27,7 +27,7 @@ export async function endSession(): Promise<void> {
   (await cookies()).delete(COOKIE);
 }
 
-export async function currentUser(): Promise<User | null> {
+export async function currentUser(): Promise<Account | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const key = secret();
@@ -38,6 +38,9 @@ export async function currentUser(): Promise<User | null> {
     return null; // Expired or tampered with: treat as signed out.
   }
   const db = await getDatabase();
-  const [user] = await db.query<User>("SELECT id, name, username, color FROM users WHERE id = $1", [userId]);
+  const [user] = await db.query<Account>(
+    "SELECT id, name, username, color, demo_until IS NOT NULL AS demo FROM users WHERE id = $1 AND (demo_until IS NULL OR demo_until > now())",
+    [userId],
+  );
   return user ?? null;
 }

@@ -27,8 +27,8 @@ function ToolButton({
       disabled={disabled}
       aria-label={label}
       aria-pressed={active}
-      title={shortcut ? `${label} (${shortcut})` : label}
-      className={`rounded-md p-1.5 ${active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink)] hover:bg-[var(--hover)]"} disabled:opacity-35`}
+      data-tip={shortcut ? `${label}  ${shortcut}` : label}
+      className={`tip rounded-md p-1.5 ${active ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink)] hover:bg-[var(--hover)]"} disabled:opacity-35`}
     >
       {children}
     </button>

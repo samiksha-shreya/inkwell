@@ -11,12 +11,19 @@ export interface User {
   color: string;
 }
 
+/** The person using the page. */
+export interface Account extends User {
+  demo: boolean;
+}
+
 export interface DocumentSummary {
   id: string;
   title: string;
   role: Role;
   owner: User;
   excerpt: string;
+  /** HTML of the first few blocks. */
+  preview: string;
   updatedAt: string;
   updatedByName: string;
   sharedWithCount: number;

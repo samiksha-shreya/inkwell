@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage, setPageUser } from "@/lib/api";
-import type { User } from "@/lib/types";
+import type { Account } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 
@@ -22,7 +22,7 @@ export function Logo() {
   );
 }
 
-export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut?: () => Promise<boolean> }) {
+export function AccountMenu({ user, beforeSignOut }: { user: Account; beforeSignOut?: () => Promise<boolean> }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut
     try {
       if (beforeSignOut && !(await beforeSignOut()) && !confirm("Your latest changes aren't saved. Sign out anyway?")) return;
       await api("/api/session", { method: "DELETE" });
-      router.push("/login");
+      router.push(user.demo ? "/" : "/login");
       router.refresh();
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -81,9 +81,19 @@ export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut
   );
 }
 
-export function AppHeader({ user }: { user: User }) {
+export function DemoNotice() {
+  return (
+    <p className="bg-[var(--accent)] px-4 py-1.5 text-center text-sm text-[var(--paper)]">
+      This demo is yours alone and is deleted after a day.{" "}
+      <Link href="/signup" className="font-medium underline underline-offset-2">Create an account</Link> to keep your work.
+    </p>
+  );
+}
+
+export function AppHeader({ user }: { user: Account }) {
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)] print:hidden">
+      {user.demo && <DemoNotice />}
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
         <Logo />
         <div className="flex-1" />

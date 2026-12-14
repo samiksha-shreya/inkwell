@@ -7,6 +7,7 @@ export const metadata = { title: "Sign in · Inkwell" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const next = nextPath((await searchParams).next);
-  if (await currentUser()) redirect(next);
+  const user = await currentUser();
+  if (user && !user.demo) redirect(next);
   return <AuthForm mode="signin" next={next} />;
 }

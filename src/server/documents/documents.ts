@@ -4,6 +4,7 @@ import type {
   Collaborator, DocumentDetail, DocumentSummary, Role, ShareRole, SyncResult, User, VersionSummary,
 } from "@/lib/types";
 import type { Database, Queryable } from "@/server/db/client";
+import { previewHtml } from "./preview";
 import { ApiError, notFound } from "@/server/http/errors";
 
 /** Below the 4.5 MB request limit on Vercel. */
@@ -95,6 +96,7 @@ export async function listDocuments(db: Queryable, userId: string): Promise<Docu
     role: row.role,
     owner: row.owner,
     excerpt: excerpt(row.title, row.content),
+    preview: previewHtml(row.content),
     updatedAt: iso(row.updated_at),
     updatedByName: row.updated_by_name,
     sharedWithCount: row.shared_count,
@@ -252,7 +254,7 @@ export async function shareDocument(
   db: Queryable, userId: string, id: string, username: string, role: ShareRole,
 ): Promise<void> {
   await requireRole(db, id, userId, OWNER_ONLY);
-  const [target] = await db.query<{ id: string }>("SELECT id FROM users WHERE username = lower($1)", [username.trim().replace(/^@/, "")]);
+  const [target] = await db.query<{ id: string }>("SELECT id FROM users WHERE username = lower($1) AND demo_until IS NULL", [username.trim().replace(/^@/, "")]);
   if (!target) throw new ApiError(404, `Nobody on Inkwell is called "${username.trim()}". Check the spelling, or ask them to sign up.`);
   if (target.id === userId) throw new ApiError(400, "You already own this document.");
   await db.query(
