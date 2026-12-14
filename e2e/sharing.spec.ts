@@ -1,14 +1,5 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-
-async function signInAs(browser: Browser, email: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("inkwell-review");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
-  return page;
-}
+import { expect, test } from "@playwright/test";
+import { signInAs } from "./helpers";
 
 test("a new person signs up, signs out and signs back in", async ({ page }) => {
   const email = `new-${Date.now()}@example.com`;

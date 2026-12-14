@@ -59,7 +59,7 @@ export function documentToMarkdown(title: string, content: JSONContent): string 
 
 function decodeText(bytes: Buffer): string {
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replaceAll("\0", "");
   } catch {
     throw new ApiError(415, "This file isn't readable text. Save it as UTF-8 and try again.");
   }

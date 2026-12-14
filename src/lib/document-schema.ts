@@ -20,11 +20,19 @@ export const EMPTY_DOCUMENT: JSONContent = {
   content: [{ type: "paragraph" }],
 };
 
+// Control characters and spaces are ignored because browsers ignore them in URLs too.
+const isUnsafeUrl = (url: unknown) =>
+  /^(javascript|data|vbscript):/i.test(String(url ?? "").replace(/[\u0000-\u0020]/g, ""));
+
 export function isValidDocument(content: unknown): content is JSONContent {
   try {
     const node = schema.nodeFromJSON(content);
     node.check();
-    return node.type.name === "doc";
+    let safe = node.type.name === "doc";
+    node.descendants((child) => {
+      if (child.marks.some((mark) => mark.type.name === "link" && isUnsafeUrl(mark.attrs.href))) safe = false;
+    });
+    return safe;
   } catch {
     return false;
   }

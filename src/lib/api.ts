@@ -9,13 +9,23 @@ export class RequestError extends Error {
   }
 }
 
+let pageUser: string | null = null;
+
+/** Names the account this page was loaded for, so a sign-in in another tab can't change who a save belongs to. */
+export function setPageUser(userId: string) {
+  pageUser = userId;
+}
+
 export async function api<T = unknown>(url: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, ...rest } = init;
   let response: Response;
   try {
     response = await fetch(url, {
       ...rest,
-      headers: json === undefined ? rest.headers : { "Content-Type": "application/json", ...rest.headers },
+      headers: {
+        ...(json === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(pageUser ? { "X-Inkwell-User": pageUser } : {}),
+      },
       body: json === undefined ? rest.body : JSON.stringify(json),
     });
   } catch {

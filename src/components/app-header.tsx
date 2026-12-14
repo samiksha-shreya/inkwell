@@ -4,7 +4,7 @@ import { ChevronDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, setPageUser } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { toast } from "./toast";
@@ -22,10 +22,12 @@ export function Logo() {
   );
 }
 
-export function AccountMenu({ user }: { user: User }) {
+export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut?: () => Promise<boolean> }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setPageUser(user.id), [user.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -42,6 +44,7 @@ export function AccountMenu({ user }: { user: User }) {
 
   async function signOut() {
     try {
+      if (beforeSignOut && !(await beforeSignOut()) && !confirm("Your latest changes aren't saved. Sign out anyway?")) return;
       await api("/api/session", { method: "DELETE" });
       router.push("/login");
       router.refresh();

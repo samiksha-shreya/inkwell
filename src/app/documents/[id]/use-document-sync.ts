@@ -2,10 +2,11 @@
 
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, RequestError } from "@/lib/api";
+import { api, errorMessage, RequestError } from "@/lib/api";
 import type { DocumentDetail, Role, SyncResult, User } from "@/lib/types";
 
-export type SaveStatus = "saved" | "unsaved" | "saving" | "error" | "conflict" | "lost-access";
+/** `blocked` means the server refused the text, so retrying the same save is pointless. */
+export type SaveStatus = "saved" | "unsaved" | "saving" | "retrying" | "blocked" | "conflict" | "lost-access";
 
 export interface Conflict { message: string; version: number }
 
@@ -13,136 +14,190 @@ const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 4000;
 const SYNC_INTERVAL_MS = 4000;
 
+const isTemporary = (error: unknown) =>
+  !(error instanceof RequestError) || error.status === 0 || error.status === 429 || error.status >= 500;
+
 /**
- * Autosave plus a polling heartbeat. Saves are serial and carry the version they
- * were based on, so the server can refuse one that would overwrite someone else's
- * newer work. Remote changes are applied only when there are no local edits.
+ * Applies someone else's version by replacing only the range that differs. The
+ * cursor stays put, and undo never removes another person's work.
+ */
+function applyRemoteContent(editor: Editor, content: JSONContent) {
+  const { state } = editor;
+  const next = state.schema.nodeFromJSON(content);
+  const start = state.doc.content.findDiffStart(next.content);
+  const end = state.doc.content.findDiffEnd(next.content);
+  if (start === null || !end) return;
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  editor.view.dispatch(
+    state.tr
+      .replace(start, end.a + overlap, next.slice(start, end.b + overlap))
+      .setMeta("addToHistory", false)
+      .setMeta("preventUpdate", true),
+  );
+}
+
+/**
+ * Autosave plus a polling heartbeat. Saves run one at a time and carry the version
+ * they were based on, so the server can refuse one that would overwrite newer work.
+ * Remote changes are applied only when there are no local edits.
  */
 export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) {
+  const url = `/api/documents/${initial.id}`;
   const version = useRef(initial.version);
   const dirty = useRef(false);
-  const saving = useRef(false);
+  const saving = useRef<Promise<void> | null>(null);
   const conflictRef = useRef<Conflict | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const saveRef = useRef<(overwrite?: boolean) => Promise<void>>(async () => {});
-  const schedule = (delay: number) => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => void saveRef.current(), delay);
-  };
+  const renamedAt = useRef(0);
 
   const [status, setStatus] = useState<SaveStatus>("saved");
-  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [conflict, setConflictState] = useState<Conflict | null>(null);
   const [role, setRole] = useState<Role>(initial.role);
   const [present, setPresent] = useState<User[]>([]);
-  const [remote, setRemote] = useState({ title: initial.title, updatedByName: initial.updatedByName, updatedAt: initial.updatedAt });
   const [notice, setNotice] = useState<string | null>(null);
+  const [remote, setRemote] = useState({
+    title: initial.title, updatedByName: initial.updatedByName, updatedAt: initial.updatedAt,
+  });
 
-  const openConflict = (next: Conflict | null) => {
+  const setConflict = useCallback((next: Conflict | null) => {
     conflictRef.current = next;
-    setConflict(next);
-  };
+    setConflictState(next);
+  }, []);
 
-  const replaceContent = useCallback((content: JSONContent, newVersion: number) => {
+  /** Shows a version the server already has. Nothing local is pending afterwards. */
+  const load = useCallback((content: JSONContent, newVersion: number) => {
     if (!editor) return;
-    const { from, to } = editor.state.selection;
-    editor.commands.setContent(content, { emitUpdate: false });
-    const max = editor.state.doc.content.size;
-    editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+    clearTimeout(timer.current);
+    applyRemoteContent(editor, content);
     version.current = newVersion;
     dirty.current = false;
-  }, [editor]);
+    setConflict(null);
+    setStatus("saved");
+  }, [editor, setConflict]);
 
-  const save = useCallback(async (overwrite = false): Promise<void> => {
-    if (!editor || saving.current || (!dirty.current && !overwrite) || (conflictRef.current && !overwrite)) return;
-    clearTimeout(timer.current);
-    saving.current = true;
+  const sendOnce = useCallback(async (overwrite: boolean) => {
+    if (!editor) return;
     dirty.current = false;
     setStatus("saving");
-    const baseVersion = overwrite && conflictRef.current ? conflictRef.current.version : version.current;
     try {
-      const result = await api<{ version: number; updatedAt: string }>(`/api/documents/${initial.id}`, {
+      const result = await api<{ version: number }>(url, {
         method: "PATCH",
-        json: { content: editor.getJSON(), baseVersion, overwrite },
+        json: {
+          content: editor.getJSON(),
+          baseVersion: overwrite ? conflictRef.current?.version : version.current,
+          overwrite,
+        },
       });
       version.current = result.version;
-      openConflict(null);
+      setConflict(null);
       setStatus(dirty.current ? "unsaved" : "saved");
     } catch (error) {
       dirty.current = true;
-      if (error instanceof RequestError && error.status === 409) {
-        openConflict({ message: error.message, version: Number(error.body.currentVersion) });
+      if (isTemporary(error)) return setStatus("retrying");
+      const { status: code, body } = error as RequestError;
+      if (code === 409) {
+        setConflict({ message: errorMessage(error), version: Number(body.currentVersion) });
         setStatus("conflict");
-      } else if (error instanceof RequestError && (error.status === 403 || error.status === 404)) {
-        setStatus("lost-access");
-        if (error.status === 403) setRole("viewer");
-        setNotice(error.message);
       } else {
-        setStatus("error");
-        schedule(RETRY_DELAY_MS);
+        setStatus(code === 403 || code === 404 ? "lost-access" : "blocked");
+        setNotice(`Your latest changes aren't saved. ${errorMessage(error)}`);
       }
-    } finally {
-      saving.current = false;
     }
-    if (dirty.current && !conflictRef.current) schedule(SAVE_DELAY_MS);
-  }, [editor, initial.id]);
+  }, [editor, url, setConflict]);
+
+  /** Saves now. Resolves to true when nothing is left unsaved. */
+  const flush = useCallback(async (overwrite = false): Promise<boolean> => {
+    clearTimeout(timer.current);
+    await saving.current;
+    if ((dirty.current || overwrite) && (!conflictRef.current || overwrite)) {
+      const run = sendOnce(overwrite);
+      saving.current = run;
+      await run;
+      if (saving.current === run) saving.current = null;
+    }
+    return !dirty.current && !conflictRef.current;
+  }, [sendOnce]);
+
+  // One place decides when the next save happens, based on how the last one went.
   useEffect(() => {
-    saveRef.current = save;
-  }, [save]);
+    if (status !== "unsaved" && status !== "retrying") return;
+    timer.current = setTimeout(() => void flush(), status === "retrying" ? RETRY_DELAY_MS : SAVE_DELAY_MS);
+    return () => clearTimeout(timer.current);
+  }, [status, flush]);
 
   /** Call on every local edit. */
   const markDirty = useCallback(() => {
     dirty.current = true;
-    if (!conflictRef.current) setStatus("unsaved");
-    schedule(SAVE_DELAY_MS);
-  }, []);
+    if (conflictRef.current || saving.current) return;
+    setStatus("unsaved");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+  }, [flush]);
 
-  const keepMine = useCallback(() => save(true), [save]);
+  const keepMine = useCallback(() => flush(true), [flush]);
 
-  const useTheirs = useCallback(async () => {
-    const latest = await api<DocumentDetail>(`/api/documents/${initial.id}`);
-    replaceContent(latest.content, latest.version);
-    openConflict(null);
-    setStatus("saved");
-  }, [initial.id, replaceContent]);
+  /** Keeps this person's draft in history, then shows the saved version. */
+  const acceptTheirs = useCallback(async () => {
+    if (!editor) return;
+    await api(`${url}/versions`, { method: "POST", json: { content: editor.getJSON() } });
+    const latest = await api<DocumentDetail>(url);
+    load(latest.content, latest.version);
+  }, [editor, url, load]);
+
+  const rename = useCallback(async (title: string) => {
+    await api(url, { method: "PATCH", json: { title } });
+    renamedAt.current = Date.now();
+    setRemote((current) => ({ ...current, title }));
+  }, [url]);
 
   // Heartbeat: presence, role changes, and other people's saves.
   useEffect(() => {
     if (!editor) return;
     let stopped = false;
+    let running = false;
     async function tick() {
-      if (document.hidden) return;
+      if (document.hidden || running) return;
+      running = true;
+      const startedAt = Date.now();
       try {
-        const result = await api<SyncResult>(`/api/documents/${initial.id}/sync`, {
-          method: "POST",
-          json: { version: version.current },
-        });
+        const result = await api<SyncResult>(`${url}/sync`, { method: "POST", json: { version: version.current } });
         if (stopped) return;
         setPresent(result.present);
         setRole(result.role);
-        setRemote({ title: result.title, updatedByName: result.updatedByName, updatedAt: result.updatedAt });
-        if (result.content && !dirty.current && !saving.current && !conflictRef.current) {
-          replaceContent(result.content, result.version);
+        setRemote((current) => ({
+          title: renamedAt.current > startedAt ? current.title : result.title,
+          updatedByName: result.updatedByName,
+          updatedAt: result.updatedAt,
+        }));
+        if (result.role !== "viewer") {
+          // Access came back: resume saving anything that was typed before.
+          setStatus((current) => (current === "lost-access" ? (dirty.current ? "unsaved" : "saved") : current));
+        }
+        const idle = !dirty.current && !saving.current && !conflictRef.current;
+        if (result.content && idle && result.version > version.current) {
+          load(result.content, result.version);
           setNotice(`${result.updatedByName} made changes. You're looking at the latest version.`);
         }
       } catch (error) {
-        if (!stopped && error instanceof RequestError && error.status === 404) {
-          setStatus("lost-access");
-          setNotice("You no longer have access to this document.");
-        }
+        if (stopped || isTemporary(error)) return;
+        setStatus("lost-access");
+        setNotice(errorMessage(error));
+      } finally {
+        running = false;
       }
     }
     void tick();
     const interval = setInterval(tick, SYNC_INTERVAL_MS);
-    const onVisible = () => !document.hidden && void tick();
-    document.addEventListener("visibilitychange", onVisible);
+    const onVisibility = () => void (document.hidden ? flush() : tick());
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stopped = true;
       clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [editor, initial.id, replaceContent]);
+  }, [editor, url, load, flush]);
 
-  // Warn before closing with unsaved work, and flush on Cmd/Ctrl+S.
+  // Leaving within the app: send what's pending. Closing the tab: warn. Cmd/Ctrl+S: save now.
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (dirty.current || saving.current) event.preventDefault();
@@ -150,7 +205,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "s") {
         event.preventDefault();
-        void save();
+        void flush();
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
@@ -158,13 +213,13 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
       window.removeEventListener("keydown", onKey);
-      clearTimeout(timer.current);
+      void flush();
     };
-  }, [save]);
+  }, [flush]);
 
   return {
     status, conflict, role, present, remote, notice,
     dismissNotice: () => setNotice(null),
-    markDirty, keepMine, useTheirs, replaceContent,
+    markDirty, flush, keepMine, acceptTheirs, rename, load,
   };
 }

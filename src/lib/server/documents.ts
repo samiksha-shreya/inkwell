@@ -6,7 +6,8 @@ import type {
 import type { Database, Queryable } from "./db";
 import { ApiError, notFound } from "./errors";
 
-const MAX_CONTENT_BYTES = 1024 * 1024;
+/** Below the 4.5 MB request limit on Vercel. */
+const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 const MAX_TITLE_LENGTH = 200;
 /** One person typing continuously produces at most one history entry per interval. */
 const SNAPSHOT_INTERVAL = "5 minutes";
@@ -47,7 +48,7 @@ const OWNER_ONLY: Role[] = ["owner"];
 // --- Validation -------------------------------------------------------------
 
 function cleanTitle(title: string): string {
-  const clean = title.replace(/\s+/g, " ").trim();
+  const clean = title.replaceAll("\0", "").replace(/\s+/g, " ").trim();
   if (!clean) throw new ApiError(400, "A document needs a title.");
   if (clean.length > MAX_TITLE_LENGTH) throw new ApiError(400, `Titles can be up to ${MAX_TITLE_LENGTH} characters.`);
   return clean;
@@ -56,6 +57,8 @@ function cleanTitle(title: string): string {
 function checkedContent(content: unknown): string {
   if (!isValidDocument(content)) throw new ApiError(400, "That isn't valid document content.");
   const json = JSON.stringify(content);
+  // Postgres can't store NUL. The lookbehind skips a typed backslash followed by "u0000".
+  if (/(?<!\\)(?:\\\\)*\\u0000/.test(json)) throw new ApiError(400, "That isn't valid document content.");
   if (Buffer.byteLength(json) > MAX_CONTENT_BYTES) {
     throw new ApiError(413, "This document is too large to save. Split it into smaller documents.");
   }
@@ -196,7 +199,16 @@ async function replaceContent(
 export async function syncDocument(
   db: Queryable, userId: string, id: string, knownVersion: number,
 ): Promise<SyncResult> {
-  const document = await getDocument(db, userId, id);
+  const role = await requireRole(db, id, userId, ANY);
+  const [document] = await db.query<{
+    title: string; version: number; updated_at: unknown; updated_by_name: string; content: JSONContent | null;
+  }>(
+    `SELECT d.title, d.version, d.updated_at, u.name AS updated_by_name,
+            CASE WHEN d.version > $2 THEN d.content END AS content
+     FROM documents d JOIN users u ON u.id = d.updated_by WHERE d.id = $1`,
+    [id, knownVersion],
+  );
+  if (!document) throw notFound();
   await db.query(
     `INSERT INTO presence (document_id, user_id, last_seen) VALUES ($1, $2, now())
      ON CONFLICT (document_id, user_id) DO UPDATE SET last_seen = now()`,
@@ -211,10 +223,10 @@ export async function syncDocument(
   return {
     title: document.title,
     version: document.version,
-    role: document.role,
-    updatedByName: document.updatedByName,
-    updatedAt: document.updatedAt,
-    content: document.version > knownVersion ? document.content : undefined,
+    role,
+    updatedByName: document.updated_by_name,
+    updatedAt: iso(document.updated_at),
+    content: document.content ?? undefined,
     present,
   };
 }
@@ -283,6 +295,16 @@ export async function getVersion(
   );
   if (!row) throw new ApiError(404, "That version no longer exists.");
   return row;
+}
+
+/** Keeps a draft that lost a conflict, so choosing the other version never discards it. */
+export async function keepDraft(db: Queryable, userId: string, id: string, content: unknown): Promise<void> {
+  await requireRole(db, id, userId, CAN_EDIT);
+  await db.query(
+    `INSERT INTO document_versions (document_id, title, content, author_id)
+     SELECT id, title, $2::jsonb, $3 FROM documents WHERE id = $1`,
+    [id, checkedContent(content), userId],
+  );
 }
 
 /** Restoring is itself a new version, so it can be undone. */

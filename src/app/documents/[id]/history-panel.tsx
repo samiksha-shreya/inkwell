@@ -10,8 +10,8 @@ import { timeAgo } from "@/lib/format";
 import type { DocumentDetail, VersionSummary } from "@/lib/types";
 
 export function HistoryPanel({
-  documentId, onRestored, onClose,
-}: { documentId: string; onRestored: (document: DocumentDetail) => void; onClose: () => void }) {
+  documentId, beforeRestore, onRestored, onClose,
+}: { documentId: string; beforeRestore: () => Promise<boolean>; onRestored: (document: DocumentDetail) => void; onClose: () => void }) {
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +38,7 @@ export function HistoryPanel({
     if (!selected) return;
     setRestoring(true);
     try {
+      if (!(await beforeRestore())) throw new Error("Your latest changes aren't saved yet. Resolve that first, then restore.");
       await api(`/api/documents/${documentId}/versions/${selected}`, { method: "POST" });
       onRestored(await api<DocumentDetail>(`/api/documents/${documentId}`));
       toast("Version restored. The text it replaced is saved in history.");

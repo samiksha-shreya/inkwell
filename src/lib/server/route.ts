@@ -25,6 +25,10 @@ export function route<P extends Record<string, string> = Record<string, never>>(
       if (Object.values(params).some((value) => !uuid.safeParse(value).success)) throw notFound();
       const user = await currentUser();
       if (!user) throw new ApiError(401, "Sign in to continue.");
+      const pageUser = request.headers.get("x-inkwell-user");
+      if (pageUser && pageUser !== user.id) {
+        throw new ApiError(401, "You signed in with a different account in another tab. Reload this page to continue.");
+      }
       const result = await handler({ request, params, user, db: await getDatabase() });
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {

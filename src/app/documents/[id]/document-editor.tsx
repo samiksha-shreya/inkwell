@@ -25,7 +25,8 @@ const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
   saved: { label: "Saved", icon: <Check size={14} /> },
   unsaved: { label: "Unsaved changes", icon: <Loader2 size={14} className="opacity-0" /> },
   saving: { label: "Saving…", icon: <Loader2 size={14} className="animate-spin" /> },
-  error: { label: "Couldn't save. Retrying…", icon: <CloudOff size={14} /> },
+  retrying: { label: "Couldn't save. Retrying…", icon: <CloudOff size={14} /> },
+  blocked: { label: "Not saved", icon: <AlertTriangle size={14} /> },
   conflict: { label: "Not saved: conflict", icon: <AlertTriangle size={14} /> },
   "lost-access": { label: "Not saved", icon: <AlertTriangle size={14} /> },
 };
@@ -79,7 +80,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <Link href="/documents" className="rounded-md p-1.5 hover:bg-[var(--hover)]" aria-label="Back to documents"><ArrowLeft size={18} /></Link>
           <div className="min-w-0 flex-1">
-            <TitleField documentId={initial.id} remoteTitle={sync.remote.title} editable={canEdit} />
+            <TitleField onRename={sync.rename} remoteTitle={sync.remote.title} editable={canEdit} />
             <p className="flex items-center gap-1.5 px-1.5 text-xs text-[var(--muted)]">
               <span className="flex items-center gap-1" aria-live="polite" data-testid="save-status">
                 {canEdit ? <>{status.icon}<span>{status.label}</span></> : <><Eye size={13} /><span>View only</span></>}
@@ -123,7 +124,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
             <button className="btn btn-primary" onClick={() => setPanel("share")}>
               <Share2 size={16} aria-hidden /> Share
             </button>
-            <AccountMenu user={user} />
+            <AccountMenu user={user} beforeSignOut={sync.flush} />
           </div>
         </div>
         {/* Inside the sticky header so it can't scroll out of view. */}
@@ -134,7 +135,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
             <p className="mt-1 text-sm">Your latest edits aren&apos;t saved. Choose which version to keep. The other one stays in version history.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button className="btn btn-primary" onClick={() => sync.keepMine()}>Keep my version</button>
-              <button className="btn" onClick={() => sync.useTheirs().catch((e) => toast(errorMessage(e), "error"))}>Use their version</button>
+              <button className="btn" onClick={() => sync.acceptTheirs().catch((e) => toast(errorMessage(e), "error"))}>Use their version</button>
             </div>
           </div>
         )}
@@ -174,7 +175,8 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
       {panel === "history" && (
         <HistoryPanel
           documentId={initial.id}
-          onRestored={(document) => sync.replaceContent(document.content, document.version)}
+          beforeRestore={sync.flush}
+          onRestored={(document) => sync.load(document.content, document.version)}
           onClose={() => setPanel(null)}
         />
       )}
@@ -183,7 +185,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
 }
 
 /** Renames on blur or Enter. Escape or an empty title puts the old one back. */
-function TitleField({ documentId, remoteTitle, editable }: { documentId: string; remoteTitle: string; editable: boolean }) {
+function TitleField({ onRename, remoteTitle, editable }: { onRename: (title: string) => Promise<void>; remoteTitle: string; editable: boolean }) {
   const [value, setValue] = useState(remoteTitle);
   const [saved, setSaved] = useState(remoteTitle);
   const [focused, setFocused] = useState(false);
@@ -203,7 +205,7 @@ function TitleField({ documentId, remoteTitle, editable }: { documentId: string;
       return toast("A document needs a title.", "error");
     }
     try {
-      await api(`/api/documents/${documentId}`, { method: "PATCH", json: { title: next } });
+      await onRename(next);
       setSaved(next);
       setValue(next);
       document.title = `${next} · Inkwell`;

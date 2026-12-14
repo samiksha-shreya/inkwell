@@ -71,7 +71,12 @@ export function Toolbar({ editor }: { editor: Editor }) {
     event.preventDefault();
     const value = href.trim();
     if (!value) chain().extendMarkRange("link").unsetLink().run();
-    else chain().extendMarkRange("link").setLink({ href: /^(https?:|mailto:)/i.test(value) ? value : `https://${value}` }).run();
+    else {
+      const address = /^(https?:|mailto:)/i.test(value) ? value : `https://${value}`;
+      if (editor.state.selection.empty && !state.link) {
+        chain().insertContent({ type: "text", text: value, marks: [{ type: "link", attrs: { href: address } }] }).run();
+      } else chain().extendMarkRange("link").setLink({ href: address }).run();
+    }
     setLinkOpen(false);
   }
 

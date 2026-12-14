@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database } from "@/lib/server/db";
 import {
-  createDocument, deleteDocument, getDocument, getVersion, listCollaborators, listDocuments, listVersions,
+  createDocument, deleteDocument, getDocument, getVersion, keepDraft, listCollaborators, listDocuments, listVersions,
   removeCollaborator, renameDocument, restoreVersion, saveContent, shareDocument, syncDocument,
 } from "@/lib/server/documents";
 
@@ -106,6 +106,16 @@ describe("saving", () => {
     }
   });
 
+  it("rejects unsafe links and NUL characters, but not text that looks like one", async () => {
+    const id = await aliceDocument();
+    const link = { type: "doc", content: [{ type: "paragraph", content: [
+      { type: "text", text: "x", marks: [{ type: "link", attrs: { href: " java\tscript:alert(1)" } }] },
+    ] }] };
+    await expect(saveContent(db, "alice", id, { content: link, baseVersion: 1 })).rejects.toEqual(status(400));
+    await expect(saveContent(db, "alice", id, { content: doc("a\0b"), baseVersion: 1 })).rejects.toEqual(status(400));
+    await saveContent(db, "alice", id, { content: doc("a\\u0000b"), baseVersion: 1 });
+  });
+
   it("requires a title", async () => {
     const id = await aliceDocument();
     await expect(renameDocument(db, "alice", id, "   ")).rejects.toEqual(status(400));
@@ -149,6 +159,15 @@ describe("version history", () => {
       (await listVersions(db, "alice", id)).map(async (v) => (await getVersion(db, "alice", id, v.id)).content),
     );
     expect(contents).toContainEqual(doc("second"));
+  });
+
+  it("keeps a draft that lost a conflict, for editors only", async () => {
+    const id = await aliceDocument();
+    await shareDocument(db, "alice", id, "priya@inkwell.test", "viewer");
+    await keepDraft(db, "alice", id, doc("my draft"));
+    const [draft] = await listVersions(db, "alice", id);
+    expect((await getVersion(db, "alice", id, draft.id)).content).toEqual(doc("my draft"));
+    await expect(keepDraft(db, "priya", id, doc("x"))).rejects.toEqual(status(403));
   });
 
   it("won't read a version through a different document", async () => {
