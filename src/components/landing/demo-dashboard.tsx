@@ -3,14 +3,14 @@
 import { ArrowRight, Search } from "lucide-react";
 import { useState } from "react";
 import { DocumentCard, FilterTabs } from "@/components/documents/document-card";
-import type { DocumentSummary } from "@/lib/types";
+import type { Account, DocumentSummary } from "@/lib/types";
 import { useDemo } from "./use-demo";
 
 type Filter = "all" | "owned" | "shared";
 
 /** The real documents page with the demo's documents. Opening one starts the demo there. */
-export function DemoDashboard({ documents }: { documents: DocumentSummary[] }) {
-  const { start, starting } = useDemo();
+export function DemoDashboard({ user, documents }: { user: Account | null; documents: DocumentSummary[] }) {
+  const { start, starting } = useDemo(user);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const inFilter = (document: DocumentSummary, value: Filter) => value === "all" || (document.role === "owner") === (value === "owned");

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signInAs } from "./helpers";
 
 test("a visitor can try the page, then open a demo without an account", async ({ page }) => {
   await page.goto("/");
@@ -33,4 +34,30 @@ test("the history example plays by itself and can be dragged", async ({ page }) 
   await expect(slider).toHaveValue("4", { timeout: 12_000 });
   await slider.fill("0");
   await expect(page.getByText("We are writing to inform you")).toBeVisible();
+});
+
+test("the landing page still opens when signed in, and warns before the demo signs you out", async ({ browser }) => {
+  const page = await signInAs(browser, "priya");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Write it together." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+
+  let warning = "";
+  page.once("dialog", (dialog) => { warning = dialog.message(); void dialog.dismiss(); });
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  expect(warning).toContain("signs you out of priya");
+
+  await page.getByRole("link", { name: "Open your documents" }).click();
+  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Priya/ })).toBeVisible();
+});
+
+test("a demo visitor can go back to the landing page and return to the same demo", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open the demo" }).click();
+  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Create account" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to demo" }).click();
+  await expect(page.getByText("This demo is yours alone")).toBeVisible();
 });

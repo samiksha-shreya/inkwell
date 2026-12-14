@@ -3,7 +3,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/layout/app-header";
-import type { DocumentSummary } from "@/lib/types";
+import type { Account, DocumentSummary } from "@/lib/types";
 import { DemoDashboard } from "./demo-dashboard";
 import { Headline } from "./headline";
 import { LiveDocument } from "./live-document";
@@ -23,13 +23,17 @@ const EXTRAS = [
   { icon: Smartphone, label: "Phone", tip: "The whole editor, on a small screen" },
 ];
 
-export function LandingPage({ demoDocuments }: { demoDocuments: DocumentSummary[] }) {
+export function LandingPage({ user, demoDocuments }: { user: Account | null; demoDocuments: DocumentSummary[] }) {
+  const member = user !== null && !user.demo;
+  const writeHref = member ? "/documents" : "/signup";
   return (
     <div className="ruled overflow-x-clip">
       <header className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
         <Logo href="/" />
-        <Link href="/login" className="btn btn-ghost ml-auto">Sign in</Link>
-        <Link href="/signup" className="btn">Create account</Link>
+        <div className="ml-auto flex items-center gap-2">
+          {user ? <Link href="/documents" className={member ? "btn" : "btn btn-ghost"}>{member ? "Your documents" : "Back to demo"}</Link> : <Link href="/login" className="btn btn-ghost">Sign in</Link>}
+          {!member && <Link href="/signup" className={user ? "btn max-sm:hidden" : "btn"}>Create account</Link>}
+        </div>
       </header>
 
       <main>
@@ -38,14 +42,14 @@ export function LandingPage({ demoDocuments }: { demoDocuments: DocumentSummary[
             <Headline />
             <p className="mt-7 max-w-sm text-lg text-[var(--muted)]">A shared page for drafts, plans and lists. The one here is live: click in and type.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/signup" className="btn btn-primary btn-large">Start writing</Link>
+              <Link href={writeHref} className="btn btn-primary btn-large">{member ? "Open your documents" : "Start writing"}</Link>
               <a href="#demo" className="btn btn-large">Look around first</a>
             </div>
           </div>
           <LiveDocument />
         </section>
 
-        <DemoDashboard documents={demoDocuments} />
+        <DemoDashboard user={user} documents={demoDocuments} />
 
         <section aria-label="What it does" className="mx-auto max-w-6xl space-y-5 px-4 pt-28">
           <HistoryDemo />
@@ -60,7 +64,7 @@ export function LandingPage({ demoDocuments }: { demoDocuments: DocumentSummary[
         </section>
 
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-28">
-          <Link href="/signup" className="blank-page reveal group block rounded-2xl border border-[var(--line)] bg-[var(--sheet)] px-8 py-16 sm:px-16 sm:py-24">
+          <Link href={writeHref} className="blank-page reveal group block rounded-2xl border border-[var(--line)] bg-[var(--sheet)] px-8 py-16 sm:px-16 sm:py-24">
             <span className="font-serif text-4xl font-semibold tracking-tight text-[var(--placeholder)] transition-colors group-hover:text-[var(--ink)] sm:text-6xl"><span className="blank-caret" aria-hidden />Start a blank page</span>
           </Link>
         </section>
