@@ -1,6 +1,8 @@
 "use client";
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
+import { AddMarkStep, RemoveMarkStep } from "@tiptap/pm/transform";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, RequestError } from "@/lib/api";
 import type { Attachment, Comment, DocumentDetail, Role, SyncResult, User } from "@/lib/types";
@@ -21,19 +23,46 @@ const isTemporary = (error: unknown) =>
  * Applies someone else's version by replacing only the range that differs. The
  * cursor stays put, and undo never removes another person's work.
  */
-function applyRemoteContent(editor: Editor, content: JSONContent) {
+function applyRemoteContent(editor: Editor, content: JSONContent): Transaction | undefined {
   const { state } = editor;
   const next = state.schema.nodeFromJSON(content);
   const start = state.doc.content.findDiffStart(next.content);
   const end = state.doc.content.findDiffEnd(next.content);
   if (start === null || !end) return;
   const overlap = Math.max(0, start - Math.min(end.a, end.b));
-  editor.view.dispatch(
-    state.tr
-      .replace(start, end.a + overlap, next.slice(start, end.b + overlap))
-      .setMeta("addToHistory", false)
-      .setMeta("preventUpdate", true),
-  );
+  let { tr } = state;
+  tr.replace(start, end.a + overlap, next.slice(start, end.b + overlap));
+  // Replacing part of a table can be "repaired" into a different table. Start over with the whole document.
+  if (!tr.doc.eq(next)) tr = state.tr.replaceWith(0, state.doc.content.size, next.content);
+  editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta("preventUpdate", true));
+  return tr;
+}
+
+const isCommentStep = (step: unknown) =>
+  (step instanceof AddMarkStep || step instanceof RemoveMarkStep) && step.mark.type.name === "comment";
+
+/** Shows a newer version, then puts this person's new comment highlights back on the same text. */
+function rebaseComments(editor: Editor, content: JSONContent) {
+  const { doc, schema, tr } = editor.state;
+  const saved = JSON.stringify(content);
+  const added: { from: number; to: number; id: string }[] = [];
+  doc.descendants((node, from) => {
+    for (const { type, attrs } of node.marks) {
+      if (type.name === "comment" && !saved.includes(attrs.id)) added.push({ from, to: from + node.nodeSize, id: attrs.id });
+    }
+  });
+  const quiet = (transaction: Transaction) =>
+    editor.view.dispatch(transaction.setMeta("addToHistory", false).setMeta("preventUpdate", true));
+
+  for (const { from, to, id } of added) tr.removeMark(from, to, schema.marks.comment.create({ id }));
+  quiet(tr);
+  const applied = applyRemoteContent(editor, content);
+  const restore = editor.state.tr;
+  for (const { from, to, id } of added) {
+    const [start, end] = applied ? [applied.mapping.map(from, 1), applied.mapping.map(to, -1)] : [from, to];
+    if (start < end) restore.addMark(start, end, schema.marks.comment.create({ id }));
+  }
+  quiet(restore);
 }
 
 /**
@@ -45,6 +74,8 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   const url = `/api/documents/${initial.id}`;
   const version = useRef(initial.version);
   const dirty = useRef(false);
+  /** True when the unsaved edits include more than comment highlights. */
+  const textDirty = useRef(false);
   const saving = useRef<Promise<void> | null>(null);
   const conflictRef = useRef<Conflict | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -74,13 +105,16 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
     applyRemoteContent(editor, content);
     version.current = newVersion;
     dirty.current = false;
+    textDirty.current = false;
     setConflict(null);
     setStatus("saved");
   }, [editor, setConflict]);
 
   const sendOnce = useCallback(async (overwrite: boolean) => {
     if (!editor) return;
+    const hadText = textDirty.current;
     dirty.current = false;
+    textDirty.current = false;
     setStatus("saving");
     try {
       const result = await api<{ version: number }>(url, {
@@ -96,8 +130,19 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
       setStatus(dirty.current ? "unsaved" : "saved");
     } catch (error) {
       dirty.current = true;
+      textDirty.current ||= hadText;
       if (isTemporary(error)) return setStatus("retrying");
       const { status: code, body } = error as RequestError;
+      if (code === 409 && !textDirty.current) {
+        // Only highlights were added, so there's nothing to choose between. Add them to the newer version.
+        const latest = await api<DocumentDetail>(url).catch(() => null);
+        if (!latest) return setStatus("retrying");
+        if (!textDirty.current) {
+          version.current = latest.version;
+          rebaseComments(editor, latest.content);
+          return setStatus("unsaved");
+        }
+      }
       if (code === 409) {
         setConflict({ message: errorMessage(error), version: Number(body.currentVersion) });
         setStatus("conflict");
@@ -129,8 +174,9 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   }, [status, flush]);
 
   /** Call on every local edit. */
-  const markDirty = useCallback(() => {
+  const markDirty = useCallback((transaction: Transaction) => {
     dirty.current = true;
+    if (!transaction.steps.every(isCommentStep)) textDirty.current = true;
     if (conflictRef.current || saving.current) return;
     setStatus("unsaved");
     clearTimeout(timer.current);

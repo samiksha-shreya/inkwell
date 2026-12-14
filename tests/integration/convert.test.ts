@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isValidDocument } from "@/lib/editor/document-schema";
+import { documentText, isValidDocument } from "@/lib/editor/document-schema";
 import { documentToMarkdown, importFile, markdownToDocument } from "@/server/conversion/convert";
 
 const importText = (name: string, text: string) => importFile(name, Buffer.from(text));
@@ -56,6 +56,12 @@ describe("exporting Markdown", () => {
   it("writes checklists and tables as Markdown", () => {
     const source = "- [x] done\n- [ ] not done\n\n| Name | Price |\n| --- | --- |\n| A | 1 |";
     expect(documentToMarkdown("T", markdownToDocument(source))).toBe(`# T\n\n${source}\n`);
+  });
+
+  it("keeps text that looks like HTML", () => {
+    const text = "Use the <title> tag, and a <name> here";
+    const markdown = documentToMarkdown("T", { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    expect(documentText(markdownToDocument(markdown))).toBe(`T ${text}`);
   });
 
   it("adds the title only when the document doesn't already start with it", () => {

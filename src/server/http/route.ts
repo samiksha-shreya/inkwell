@@ -44,6 +44,10 @@ export function errorResponse(error: unknown): Response {
   if (error instanceof ZodError || error instanceof SyntaxError) {
     return NextResponse.json({ error: "That request wasn't valid." }, { status: 400 });
   }
+  // Text or numbers Postgres can't store, such as NUL characters.
+  if (["22021", "22P02", "22P05", "22003"].includes((error as { code?: string })?.code ?? "")) {
+    return NextResponse.json({ error: "That contains characters we can't save." }, { status: 400 });
+  }
   console.error(error);
   return NextResponse.json({ error: "Something went wrong on our side. Try again." }, { status: 500 });
 }

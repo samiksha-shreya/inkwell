@@ -127,7 +127,8 @@ button:disabled { cursor: not-allowed; }
 
 @media print {
   @page { margin: 2cm; }
-  :root { color-scheme: light; --paper: #fff; --sheet: #fff; --ink: #000; --line: #ddd; }
+  :root { color-scheme: light; --paper: #fff; --sheet: #fff; --ink: #000; --line: #ddd;
+    --muted: #555; --quote: #444; --hover: #f2f2f2; --code-bg: #f4f4f4; --accent: #2c5f55; }
   body { background: white; }
   .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; }
   .doc-prose { min-height: 0; font-size: 11.5pt; }

@@ -126,6 +126,8 @@ describe("saving", () => {
     for (const bad of [{ color: "red; position: fixed" }, { highlight: "url(https://x.example)" }, { font: "Comic" }, { size: "1px;x" }]) {
       await expect(saveContent(db, "alice", id, { content: styled(bad), baseVersion: 2 })).rejects.toEqual(status(400));
     }
+    const code = { type: "doc", content: [{ type: "codeBlock", attrs: { language: "js fixed inset-0" } }] };
+    await expect(saveContent(db, "alice", id, { content: code, baseVersion: 2 })).rejects.toEqual(status(400));
     await expect(saveContent(db, "alice", id, { content: styled({}, "x; y"), baseVersion: 2 })).rejects.toEqual(status(400));
   });
 

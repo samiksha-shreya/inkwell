@@ -74,6 +74,8 @@ export function documentToMarkdown(title: string, content: JSONContent, origin =
   });
   turndown.keep(["u"]); // Markdown has no underline; inline HTML survives a re-import.
   turndown.addRule("strike", { filter: ["s", "del"], replacement: (text) => `~~${text}~~` });
+  const escape = turndown.escape.bind(turndown);
+  turndown.escape = (text) => escape(text).replaceAll("<", "\\<"); // Or it would come back as HTML.
   turndown.addRule("checklist item", {
     filter: (node) => node.getAttribute("data-type") === "taskItem",
     replacement: (text, node) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { JSONContent } from "@tiptap/core";
+import type { Transaction } from "@tiptap/pm/state";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
@@ -40,14 +41,17 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
   const [activeThread, setActiveThread] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ id: string; quote: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
-  const syncRef = useRef<{ markDirty: () => void; addFiles: (files: File[], at?: number) => void } | null>(null);
+  const syncRef = useRef<{ markDirty: (transaction: Transaction) => void; addFiles: (files: File[], at?: number) => void; adoptImages: () => void } | null>(null);
 
   const editor = useEditor({
     extensions: [...documentExtensions, Placeholder.configure({ placeholder: "Start writing…" })],
     content: initial.content,
     editable: initial.role !== "viewer",
     immediatelyRender: false,
-    onUpdate: ({ transaction }) => { if (transaction.docChanged) syncRef.current?.markDirty(); },
+    onUpdate: ({ transaction }) => {
+      if (transaction.docChanged) syncRef.current?.markDirty(transaction);
+      if (transaction.getMeta("uiEvent") === "paste") syncRef.current?.adoptImages();
+    },
     editorProps: { attributes: { class: "doc-prose", "aria-label": "Document body", spellcheck: "true" },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
@@ -67,7 +71,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
   });
   const sync = useDocumentSync(editor, initial);
   useEffect(() => {
-    syncRef.current = { markDirty: sync.markDirty, addFiles };
+    syncRef.current = { markDirty: sync.markDirty, addFiles, adoptImages };
   });
 
   const canEdit = sync.role !== "viewer" && sync.status !== "lost-access";
@@ -79,6 +83,8 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     editor,
     selector: ({ editor: e }) => (e ? e.state.doc.textContent.split(/\s+/).filter(Boolean).length : 0),
   });
+
+  const startsWithTitle = editor?.state.doc.firstChild?.textContent.trim() === sync.remote.title;
 
   async function upload(file: File, kind: "image" | "attachment") {
     const form = new FormData();
@@ -109,6 +115,31 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     }
   }
 
+  /** Images pasted from another document are copied into this one, so everyone with access can see them. */
+  async function adoptImages() {
+    if (!editor) return;
+    const foreign = new Set<string>();
+    editor.state.doc.descendants((node) => {
+      const src = String(node.attrs.src ?? "");
+      if (node.type.name === "image" && src.startsWith("/api/documents/") && !src.includes(initial.id)) foreign.add(src);
+    });
+    for (const src of foreign) {
+      try {
+        const response = await fetch(src);
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        const { url } = await upload(new File([blob], "image", { type: blob.type }), "image");
+        const { tr } = editor.state;
+        editor.state.doc.descendants((node, position) => {
+          if (node.attrs.src === src) tr.setNodeAttribute(position, "src", url);
+        });
+        editor.view.dispatch(tr.setMeta("addToHistory", false));
+      } catch (error) {
+        toast(errorMessage(error), "error");
+      }
+    }
+  }
+
   async function attach(files: File[]) {
     for (const file of files) {
       try {
@@ -131,7 +162,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     const id = crypto.randomUUID();
     // Marked before it's written, so the right text stays highlighted whatever happens to the selection.
     editor.chain().setMeta("addToHistory", false).setMark("comment", { id }).run();
-    setDraft({ id, quote: editor.state.doc.textBetween(from, to, " ").slice(0, 300) || "Image" });
+    setDraft({ id, quote: editor.state.doc.textBetween(from, to, " ").slice(0, 300) });
     setActiveThread(null);
     setCommentsOpen(true);
   }
@@ -277,7 +308,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         )}
 
         <article className="print-sheet rounded-sm border border-[var(--line)] bg-[var(--sheet)] px-6 py-10 shadow-[0_1px_3px_var(--shadow),0_8px_24px_var(--shadow)] sm:px-16 sm:py-14">
-          <h1 className="mb-6 hidden font-serif text-3xl font-semibold print:block">{sync.remote.title}</h1>
+          {!startsWithTitle && <h1 className="mb-6 hidden font-serif text-3xl font-semibold print:block">{sync.remote.title}</h1>}
           <EditorContent editor={editor} onClick={(e) => openThreadAt(e.target)} />
         </article>
         <p className="mt-3 text-right text-xs text-[var(--muted)] print:hidden">
@@ -290,8 +321,9 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
           onRemoved={(id) => sync.setAttachments((current) => current.filter((a) => a.id !== id))}
         />
       </main>
-      {commentsOpen && (
+      {(commentsOpen || draft) && (
         <CommentsPanel
+          hidden={!commentsOpen}
           documentId={initial.id}
           comments={sync.comments}
           active={activeThread}

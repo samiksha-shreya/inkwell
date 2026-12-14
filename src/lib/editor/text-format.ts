@@ -19,11 +19,23 @@ const CHECKS: Record<string, (value: unknown) => boolean> = {
 export const isSafeTextFormat = (attrs: Record<string, unknown>) =>
   Object.entries(CHECKS).every(([name, check]) => attrs[name] == null || check(attrs[name]));
 
-/** Black or white text pasted from elsewhere would vanish in one of the themes. */
-function pastedColor(value: string): string | null {
+/** Word writes its highlighter colours by name. */
+const NAMED: Record<string, string> = {
+  red: "rgb(255, 0, 0)", yellow: "rgb(255, 255, 0)", lime: "rgb(0, 255, 0)", green: "rgb(0, 128, 0)", aqua: "rgb(0, 255, 255)",
+  cyan: "rgb(0, 255, 255)", blue: "rgb(0, 0, 255)", navy: "rgb(0, 0, 128)", teal: "rgb(0, 128, 128)", purple: "rgb(128, 0, 128)",
+  fuchsia: "rgb(255, 0, 255)", magenta: "rgb(255, 0, 255)", maroon: "rgb(128, 0, 0)", olive: "rgb(128, 128, 0)", orange: "rgb(255, 165, 0)",
+};
+
+/**
+ * Colours from pasted text. Black, white and transparent are dropped because the text
+ * would vanish in one of the themes. Solid highlights become see-through for the same reason.
+ */
+function pastedColor(style: string, kind: "text" | "highlight"): string | null {
+  const value = NAMED[style] ?? style;
   const [r, g, b, alpha = 1] = (value.match(/[\d.]+/g) ?? []).map(Number);
   const colorless = Math.max(r, g, b) < 60 || Math.min(r, g, b) > 235 || alpha === 0;
-  return CHECKS.color(value) && !colorless ? value : null;
+  if (!CHECKS.color(value) || colorless) return null;
+  return kind === "highlight" && alpha === 1 ? `rgba(${r}, ${g}, ${b}, 0.35)` : value;
 }
 
 /**
@@ -38,12 +50,12 @@ export const TextFormat = Extension.create({
       attributes: {
         color: {
           default: null,
-          parseHTML: (element) => pastedColor(element.style.color),
+          parseHTML: (element) => pastedColor(element.style.color, "text"),
           renderHTML: ({ color }) => (color ? { style: `color: ${color}` } : {}),
         },
         highlight: {
           default: null,
-          parseHTML: (element) => pastedColor(element.style.backgroundColor),
+          parseHTML: (element) => pastedColor(element.style.backgroundColor, "highlight"),
           renderHTML: ({ highlight }) => (highlight ? { style: `background-color: ${highlight}` } : {}),
         },
         font: {

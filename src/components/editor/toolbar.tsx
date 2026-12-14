@@ -58,7 +58,7 @@ export function Toolbar({
       ordered: e.isActive("orderedList"),
       checklist: e.isActive("taskList"),
       quote: e.isActive("blockquote"),
-      hasSelection: !e.state.selection.empty,
+      hasText: e.state.doc.textBetween(e.state.selection.from, e.state.selection.to).trim() !== "",
       inTable: e.isActive("table"),
       align: (["center", "right", "justify"] as const).find((align) => e.isActive({ textAlign: align })) ?? ("left" as const),
       format: e.getAttributes("textStyle") as { color?: string; highlight?: string; font?: string; size?: number },
@@ -183,7 +183,7 @@ export function Toolbar({
       <ToolButton label="Clear formatting" onClick={() => clearFormatting()}><RemoveFormatting size={17} /></ToolButton>
 
       <Divider />
-      <ToolButton label="Comment" disabled={!state.hasSelection} onClick={onComment}><MessageSquarePlus size={17} /></ToolButton>
+      <ToolButton label="Comment" disabled={!state.hasText} onClick={onComment}><MessageSquarePlus size={17} /></ToolButton>
 
       {state.inTable && (
         // Floats, so the page doesn't move under the pointer when the cursor enters or leaves a table.

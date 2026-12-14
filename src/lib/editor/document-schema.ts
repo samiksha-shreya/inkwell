@@ -5,6 +5,9 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { TextStyle } from "@tiptap/extension-text-style";
+import { Code } from "@tiptap/extension-code";
+import { CodeBlock } from "@tiptap/extension-code-block";
+import { Link } from "@tiptap/extension-link";
 import StarterKit from "@tiptap/starter-kit";
 import { CommentMark } from "./comment-mark";
 import { isSafeTextFormat, TextFormat } from "./text-format";
@@ -29,9 +32,21 @@ export const documentExtensions = [
   TextStyle,
   TextFormat,
   CommentMark,
+  // Comments can sit on code. Links lose their class, which could otherwise restyle them to cover the page.
+  Code.extend({ excludes: "" }),
+  CodeBlock.extend({ marks: "comment" }),
+  Link.extend({
+    addAttributes() {
+      const attributes: Record<string, object> = { ...this.parent?.() };
+      delete attributes.class;
+      return attributes;
+    },
+  }).configure({ openOnClick: false, defaultProtocol: "https" }),
   StarterKit.configure({
+    code: false,
+    codeBlock: false,
+    link: false,
     heading: { levels: [1, 2, 3] },
-    link: { openOnClick: false, defaultProtocol: "https" },
   }),
 ];
 
@@ -58,6 +73,7 @@ function hasSafeAttributes({ type, attrs, marks }: Node): boolean {
   if (type.name === "image" && !(IMAGE_URL.test(attrs.src) && isOptionalNumber(attrs.width) && isOptionalNumber(attrs.height))) return false;
   if (attrs.textAlign != null && !ALIGNMENTS.includes(attrs.textAlign)) return false;
   if (attrs.colwidth != null && !(Array.isArray(attrs.colwidth) && attrs.colwidth.every(isOptionalNumber))) return false;
+  if (attrs.language != null && !/^[\w+#.-]{0,40}$/.test(attrs.language)) return false; // Becomes a class name.
   if (!isSpan(attrs.colspan) || !isSpan(attrs.rowspan)) return false;
   return marks.every((mark) =>
     mark.type.name === "link" ? !isUnsafeUrl(mark.attrs.href)

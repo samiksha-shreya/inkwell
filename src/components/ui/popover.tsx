@@ -2,15 +2,19 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+function keepOnScreen(panel: HTMLElement | null) {
+  const overflow = panel ? panel.getBoundingClientRect().right - (document.documentElement.clientWidth - 8) : 0;
+  if (panel && overflow > 0) panel.style.transform = `translateX(${-overflow}px)`;
+}
+
 /** A button that opens a small panel. Closes on Escape, on an outside click, or when `close` is called. */
 export function Popover({
-  label, trigger, buttonClass, panelClass = "", align = "left", children,
+  label, trigger, buttonClass, panelClass = "", children,
 }: {
   label: string;
   trigger: ReactNode;
   buttonClass: string;
   panelClass?: string;
-  align?: "left" | "right";
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -36,7 +40,7 @@ export function Popover({
         {trigger}
       </button>
       {open && (
-        <div className={`absolute top-full z-30 mt-1.5 rounded-xl border border-[var(--line)] bg-[var(--sheet)] p-2 shadow-xl ${align === "right" ? "right-0" : "left-0"} ${panelClass}`}>
+        <div ref={keepOnScreen} className={`absolute left-0 top-full z-30 mt-1.5 rounded-xl border border-[var(--line)] bg-[var(--sheet)] p-2 shadow-xl ${panelClass}`}>
           {children(() => setOpen(false))}
         </div>
       )}

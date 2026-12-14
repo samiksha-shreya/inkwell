@@ -9,8 +9,10 @@ import { timeAgo } from "@/lib/format";
 import type { Comment, User } from "@/lib/types";
 
 export function CommentsPanel({
-  documentId, comments, active, draftQuote, user, canEdit, onActivate, onStartThread, onCancelDraft, onChange, onClose,
+  hidden, documentId, comments, active, draftQuote, user, canEdit, onActivate, onStartThread, onCancelDraft, onChange, onClose,
 }: {
+  /** Kept on the page while a comment is being written, so closing the panel doesn't lose it. */
+  hidden: boolean;
   documentId: string;
   comments: Comment[];
   /** The thread whose text was clicked. */
@@ -25,7 +27,8 @@ export function CommentsPanel({
   onChange: (comments: Comment[]) => void;
   onClose: () => void;
 }) {
-  const [showResolved, setShowResolved] = useState(false);
+  const [resolvedChosen, setShowResolved] = useState(false);
+  const showResolved = resolvedChosen && draftQuote === null;
   const threads = comments.filter((comment) => !comment.parentId);
   const resolvedCount = threads.filter((thread) => thread.resolved).length;
   const visible = threads.filter((thread) => thread.resolved === showResolved);
@@ -41,8 +44,15 @@ export function CommentsPanel({
     }
   }
 
+  function remove(comment: Comment) {
+    const replies = comments.filter((reply) => reply.parentId === comment.id).length;
+    if (replies && !confirm("Delete this thread and its replies? This can't be undone.")) return;
+    void send(`${url}/${comment.id}`, "DELETE");
+  }
+
   return (
     <aside
+      hidden={hidden}
       aria-label="Comments"
       className="fixed inset-x-0 bottom-0 z-30 max-h-[65vh] overflow-y-auto rounded-t-2xl border border-[var(--line)] bg-[var(--paper)] p-3 shadow-2xl lg:sticky lg:top-32 lg:mt-6 lg:max-h-[calc(100vh-9rem)] lg:w-80 lg:shrink-0 lg:self-start lg:rounded-none lg:border-0 lg:p-1 lg:shadow-none print:hidden"
     >
@@ -61,7 +71,7 @@ export function CommentsPanel({
       {draftQuote !== null && (
         <div className="mb-3 rounded-xl border border-[var(--accent)] bg-[var(--sheet)] p-3">
           <Quote text={draftQuote} />
-          <Composer label="New comment" submitLabel="Comment" autoFocus onSubmit={onStartThread} onCancel={onCancelDraft} />
+          <Composer label="New comment" submitLabel="Comment" autoFocus onSubmit={async (body) => { await onStartThread(body); setShowResolved(false); }} onCancel={onCancelDraft} />
         </div>
       )}
 
@@ -88,7 +98,7 @@ export function CommentsPanel({
                     <span className="truncate font-medium">{comment.author.name}</span>
                     <span className="flex-1 whitespace-nowrap text-xs text-[var(--muted)]">{timeAgo(comment.createdAt)}</span>
                     {canEdit && comment.author.id === user.id && (
-                      <IconButton label={comment === thread ? "Delete thread" : "Delete reply"} onClick={() => send(`${url}/${comment.id}`, "DELETE")}><Trash2 size={14} /></IconButton>
+                      <IconButton label={comment === thread ? "Delete thread" : "Delete reply"} onClick={() => remove(comment)}><Trash2 size={14} /></IconButton>
                     )}
                     {canEdit && comment === thread && (
                       <IconButton label={thread.resolved ? "Reopen" : "Resolve"} onClick={() => send(`${url}/${thread.id}`, "PATCH", { resolved: !thread.resolved })}>
