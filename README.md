@@ -7,10 +7,13 @@ A collaborative document editor. Write with rich text, add images and files, com
 | Light | Dark (follows your system setting) |
 | --- | --- |
 | ![Editor, light](https://raw.githubusercontent.com/samiksha-shreya/inkwell-assets/main/light/12-comments.png) | ![Editor, dark](https://raw.githubusercontent.com/samiksha-shreya/inkwell-assets/main/dark/12-comments.png) |
+| ![Landing page, light](https://raw.githubusercontent.com/samiksha-shreya/inkwell-assets/main/light/00-landing.png) | ![Landing page, dark](https://raw.githubusercontent.com/samiksha-shreya/inkwell-assets/main/dark/00-landing.png) |
 
 ## Try it
 
-Create your own account, or use these test accounts to see sharing from both sides. The password for all four is `inkwell-review`.
+**Quickest:** choose **Open the demo** on the [landing page](https://inkwell-docs-nine.vercel.app). It opens a private workspace with five documents, with no account needed, and is deleted after a day.
+
+To see sharing from both sides, create your own account or use these test accounts. The password for all four is `inkwell-review`.
 
 | Account | Starts with |
 | --- | --- |
@@ -51,8 +54,8 @@ Create your own account, or use these test accounts to see sharing from both sid
 ```
 src/
   app/          routes only: pages and thin API handlers
-  components/   UI by area: editor, documents, auth, layout, ui
-  server/       db, auth, documents, conversion, http
+  components/   UI by area: landing, editor, documents, auth, layout, ui
+  server/       db, auth, documents, conversion, demo, http
   lib/          code shared by browser and server
 tests/
   integration/  services against a real in-memory Postgres

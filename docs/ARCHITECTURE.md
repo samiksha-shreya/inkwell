@@ -19,6 +19,7 @@ API routes are thin: they check the input and call a service. Each service funct
 | `src/lib/editor/document-schema.ts` | What a document may contain. The editor, server validation, import and export all use it. |
 | `src/server/documents/documents.ts` | Documents, sharing, saving, history, presence and the access check |
 | `src/server/documents/files.ts`, `comments.ts` | Images and attachments, and comment threads |
+| `src/server/demo/` | The demo workspace and its documents |
 | `src/server/auth/` | Accounts, passwords and sessions |
 | `src/server/conversion/convert.ts` | Word, Markdown and text import, and Markdown export |
 | `src/server/db/migrations.ts` | Tables, as a list of migrations that run once in order |
@@ -63,6 +64,8 @@ Each open page also checks in every 4 seconds. That one request brings back othe
 **Comments are rows, and the text carries only an ID.** The highlight moves with the text as people edit, and a reply doesn't count as an edit to the document.
 
 **No access looks like no document.** Someone without access gets the same "not found" as for a missing document. Roles are checked on the server for every request.
+
+**A private demo per visitor.** Opening the demo creates a temporary account with its own documents, so one visitor's edits never greet the next. Old demos are deleted when a new one starts, which avoids a scheduled job.
 
 **Passwords without an auth service.** Sign-in is a small amount of code on Node's built-in scrypt and a signed, http-only cookie. There are no email addresses: checking them needs a mail provider, and nothing else in the app uses them. The cost is that a forgotten password can't be reset.
 

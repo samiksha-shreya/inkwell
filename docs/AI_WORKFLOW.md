@@ -2,7 +2,7 @@
 
 ## Tools and how they were used
 
-**Claude Code (Claude Opus 5.5)** wrote most of the code, tests and first drafts of these documents. I set the goals and constraints, approved the accounts and services, and steered the work as it went. My main directions were: keep the architecture simple, keep the interface modern and easy to grasp, support light and dark themes, split the work into small documented pull requests, keep an issue log in GitHub, and finish with an independent QA review. After trying the first version I rejected two of its choices: demo accounts instead of real sign-up, and leaving out images and attachments. Both were then built, along with tables, checklists and comments. I also chose usernames over email sign-up, and had the repository restructured.
+**Claude Code (Claude Opus 5.5)** wrote most of the code, tests and first drafts of these documents. I set the goals and constraints, approved the accounts and services, and steered the work as it went. My main directions were: keep the architecture simple, keep the interface modern and easy to grasp, support light and dark themes, split the work into small documented pull requests, keep an issue log in GitHub, and finish with an independent QA review. After trying the first version I rejected two of its choices: demo accounts instead of real sign-up, and leaving out images and attachments. Both were then built, along with tables, checklists and comments. I also chose usernames over email sign-up, had the repository restructured, and asked for the landing page, demo workspace and sign-in redesign after finding the first versions too plain.
 
 **A separate Claude agent acted as QA.** It reviewed the app twice without having written it, and reported problems for fixing.
 

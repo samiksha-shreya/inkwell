@@ -7,7 +7,7 @@
 
 ## Test accounts
 
-You can create your own account. To review sharing, use these accounts in two browser windows. The password for all of them is `inkwell-review`.
+Choose **Open the demo** on the landing page to look around without an account, or create your own. To review sharing, use these accounts in two browser windows. The password for all of them is `inkwell-review`.
 
 | Account | Access |
 | --- | --- |
@@ -32,6 +32,7 @@ You can create your own account. To review sharing, use these accounts in two br
 
 ## Working end to end
 
+- A landing page with a live editor, and a demo workspace that needs no account
 - Accounts with a username and password
 - Create, rename, edit, autosave, reopen and delete documents
 - Rich text, tables, checklists, fonts, colours, alignment and images
