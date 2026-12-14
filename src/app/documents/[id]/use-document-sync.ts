@@ -3,7 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, RequestError } from "@/lib/api";
-import type { DocumentDetail, Role, SyncResult, User } from "@/lib/types";
+import type { Attachment, DocumentDetail, Role, SyncResult, User } from "@/lib/types";
 
 /** `blocked` means the server refused the text, so retrying the same save is pointless. */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "retrying" | "blocked" | "conflict" | "lost-access";
@@ -54,6 +54,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   const [conflict, setConflictState] = useState<Conflict | null>(null);
   const [role, setRole] = useState<Role>(initial.role);
   const [present, setPresent] = useState<User[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [remote, setRemote] = useState({
     title: initial.title, updatedByName: initial.updatedByName, updatedAt: initial.updatedAt,
@@ -163,6 +164,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
         const result = await api<SyncResult>(`${url}/sync`, { method: "POST", json: { version: version.current } });
         if (stopped) return;
         setPresent(result.present);
+        setAttachments(result.attachments);
         setRole(result.role);
         setRemote((current) => ({
           title: renamedAt.current > startedAt ? current.title : result.title,
@@ -218,7 +220,7 @@ export function useDocumentSync(editor: Editor | null, initial: DocumentDetail) 
   }, [flush]);
 
   return {
-    status, conflict, role, present, remote, notice,
+    status, conflict, role, present, remote, notice, attachments, setAttachments,
     dismissNotice: () => setNotice(null),
     markDirty, flush, keepMine, acceptTheirs, rename, load,
   };

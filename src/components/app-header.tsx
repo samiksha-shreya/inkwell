@@ -83,7 +83,7 @@ export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut
 
 export function AppHeader({ user }: { user: User }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)]/90 backdrop-blur print:hidden">
+    <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)] print:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
         <Logo />
         <div className="flex-1" />

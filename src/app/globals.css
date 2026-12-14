@@ -95,6 +95,11 @@ button:disabled { cursor: not-allowed; }
 .doc-prose pre { background: #24211c; color: #f4efe4; border: 1px solid var(--line); border-radius: 8px; padding: 0.9em 1em; overflow-x: auto; }
 .doc-prose pre code { background: none; padding: 0; color: inherit; }
 .doc-prose hr { border: none; border-top: 1px solid var(--line); margin: 1.6em 0; }
+.doc-prose img { max-width: 100%; height: auto; border-radius: 4px; }
+.doc-prose .ProseMirror-selectednode img, .doc-prose img.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 2px; }
+.doc-prose [data-resize-handle] { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--sheet); background: var(--accent); opacity: 0; }
+.doc-prose .ProseMirror-selectednode [data-resize-handle], .doc-prose [data-resize-container]:hover [data-resize-handle] { opacity: 1; }
+.doc-prose[contenteditable="false"] [data-resize-handle] { display: none; }
 .doc-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder); color: var(--placeholder); float: left; height: 0; pointer-events: none;
 }

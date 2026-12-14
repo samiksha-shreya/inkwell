@@ -47,3 +47,16 @@ export function errorResponse(error: unknown): Response {
   console.error(error);
   return NextResponse.json({ error: "Something went wrong on our side. Try again." }, { status: 500 });
 }
+
+const FORM_OVERHEAD_BYTES = 10_000;
+
+/** Reads an uploaded file, refusing oversized requests before buffering them. */
+export async function readUpload(request: Request, maxBytes: number, maxLabel: string) {
+  if (Number(request.headers.get("content-length")) > maxBytes + FORM_OVERHEAD_BYTES) {
+    throw new ApiError(413, `Files can be up to ${maxLabel}.`);
+  }
+  const form = await request.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!form || !(file instanceof File)) throw new ApiError(400, "Choose a file to upload.");
+  return { form, file };
+}

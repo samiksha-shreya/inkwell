@@ -47,6 +47,14 @@ export interface SyncResult {
   /** Present only when the server has a newer version than the client asked about. */
   content?: JSONContent;
   present: User[];
+  attachments: Attachment[];
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  size: number;
+  url: string;
 }
 
 export interface VersionSummary {

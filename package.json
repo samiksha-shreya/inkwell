@@ -14,6 +14,11 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-list": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-text-align": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
     "@tiptap/extensions": "^3.35.2",
     "@tiptap/html": "^3.35.2",
     "@tiptap/pm": "^3.35.2",

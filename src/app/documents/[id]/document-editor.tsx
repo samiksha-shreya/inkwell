@@ -9,13 +9,15 @@ import {
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenu } from "@/components/app-header";
+import { Attachments } from "@/components/attachments";
 import { Avatar } from "@/components/avatar";
 import { toast } from "@/components/toast";
 import { UploadButton } from "@/components/upload-button";
 import { api, errorMessage } from "@/lib/api";
 import { documentExtensions } from "@/lib/document-schema";
 import { ROLE_LABEL, timeAgo } from "@/lib/format";
-import type { DocumentDetail, User } from "@/lib/types";
+import { shrinkImage } from "@/lib/shrink-image";
+import type { Attachment, DocumentDetail, User } from "@/lib/types";
 import { HistoryPanel } from "./history-panel";
 import { ShareDialog } from "./share-dialog";
 import { Toolbar } from "./toolbar";
@@ -34,7 +36,7 @@ const STATUS: Record<SaveStatus, { label: string; icon: React.ReactNode }> = {
 export function DocumentEditor({ initial, user }: { initial: DocumentDetail; user: User }) {
   const [panel, setPanel] = useState<"share" | "history" | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
-  const syncRef = useRef<{ markDirty: () => void } | null>(null);
+  const syncRef = useRef<{ markDirty: () => void; addFiles: (files: File[], at?: number) => void } | null>(null);
 
   const editor = useEditor({
     extensions: [...documentExtensions, Placeholder.configure({ placeholder: "Start writing…" })],
@@ -42,11 +44,26 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     editable: initial.role !== "viewer",
     immediatelyRender: false,
     onUpdate: ({ transaction }) => { if (transaction.docChanged) syncRef.current?.markDirty(); },
-    editorProps: { attributes: { class: "doc-prose", "aria-label": "Document body", spellcheck: "true" } },
+    editorProps: { attributes: { class: "doc-prose", "aria-label": "Document body", spellcheck: "true" },
+      handlePaste: (_view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])];
+        // Word and Google Docs add a picture of the text. The text itself is the better paste.
+        if (files.length === 0 || event.clipboardData?.getData("text/html")) return false;
+        syncRef.current?.addFiles(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = [...(event.dataTransfer?.files ?? [])];
+        if (moved || files.length === 0) return false;
+        event.preventDefault();
+        syncRef.current?.addFiles(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        return true;
+      },
+    },
   });
   const sync = useDocumentSync(editor, initial);
   useEffect(() => {
-    syncRef.current = sync;
+    syncRef.current = { markDirty: sync.markDirty, addFiles };
   });
 
   const canEdit = sync.role !== "viewer" && sync.status !== "lost-access";
@@ -59,10 +76,50 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
     selector: ({ editor: e }) => (e ? e.state.doc.textContent.split(/\s+/).filter(Boolean).length : 0),
   });
 
+  async function upload(file: File, kind: "image" | "attachment") {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("kind", kind);
+    return api<Attachment>(`/api/documents/${initial.id}/files`, { method: "POST", body: form });
+  }
+
+  /** Images go into the text. Everything else is attached to the document. */
+  async function addFiles(files: File[], at?: number) {
+    let position = at;
+    for (const file of files) {
+      try {
+        if (!file.type.startsWith("image/")) {
+          await attach([file]);
+          continue;
+        }
+        const { url } = await upload(await shrinkImage(file), "image");
+        const image = { type: "image", attrs: { src: url, alt: file.name } };
+        if (!editor) return;
+        // After the selection, not over it: the previous image is often still selected.
+        const { doc, selection } = editor.state;
+        editor.chain().focus().insertContentAt(Math.min(position ?? selection.to, doc.content.size), image).run();
+        position = undefined;
+      } catch (error) {
+        toast(errorMessage(error), "error");
+      }
+    }
+  }
+
+  async function attach(files: File[]) {
+    for (const file of files) {
+      try {
+        const added = await upload(file, "attachment");
+        sync.setAttachments((current) => [...current.filter((a) => a.id !== added.id), added]);
+      } catch (error) {
+        toast(errorMessage(error), "error");
+      }
+    }
+  }
+
   async function importInto(file: File) {
     const form = new FormData();
     form.append("file", file);
-    form.append("mode", "convert");
+    form.append("documentId", initial.id);
     try {
       const { content, warnings } = await api<{ content: JSONContent; warnings: string[] }>("/api/import", { method: "POST", body: form });
       editor?.chain().focus().insertContent(content.content ?? []).run();
@@ -76,7 +133,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur print:hidden">
+      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--paper)] print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <Link href="/documents" className="rounded-md p-1.5 hover:bg-[var(--hover)]" aria-label="Back to documents"><ArrowLeft size={18} /></Link>
           <div className="min-w-0 flex-1">
@@ -142,7 +199,7 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         </div>
         {canEdit && editor && (
           <div className="mx-auto max-w-6xl px-3 pb-2">
-            <Toolbar editor={editor} />
+            <Toolbar editor={editor} onImages={addFiles} />
           </div>
         )}
       </header>
@@ -167,6 +224,12 @@ export function DocumentEditor({ initial, user }: { initial: DocumentDetail; use
         <p className="mt-3 text-right text-xs text-[var(--muted)] print:hidden">
           {words} {words === 1 ? "word" : "words"} · last edited by {sync.remote.updatedByName} {timeAgo(sync.remote.updatedAt)}
         </p>
+        <Attachments
+          items={sync.attachments}
+          editable={canEdit}
+          onAdd={attach}
+          onRemoved={(id) => sync.setAttachments((current) => current.filter((a) => a.id !== id))}
+        />
       </main>
 
       {panel === "share" && (

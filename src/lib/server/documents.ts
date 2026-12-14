@@ -23,7 +23,7 @@ const iso = (value: unknown) => new Date(value as string | Date).toISOString();
  * Every operation on a document goes through here. People without access get the
  * same 404 as a missing document, so IDs can't be probed.
  */
-async function requireRole(db: Queryable, documentId: string, userId: string, allowed: Role[]): Promise<Role> {
+export async function requireRole(db: Queryable, documentId: string, userId: string, allowed: Role[]): Promise<Role> {
   const [row] = await db.query<{ role: Role | null }>(
     `SELECT CASE WHEN d.owner_id = $2 THEN 'owner' ELSE s.role END AS role
      FROM documents d
@@ -104,11 +104,12 @@ export async function listDocuments(db: Queryable, userId: string): Promise<Docu
 export async function createDocument(
   db: Queryable,
   userId: string,
-  input: { title?: string; content?: unknown } = {},
+  input: { id?: string; title?: string; content?: unknown } = {},
 ): Promise<{ id: string }> {
   const [row] = await db.query<{ id: string }>(
-    `INSERT INTO documents (owner_id, title, content, updated_by) VALUES ($1, $2, $3::jsonb, $1) RETURNING id`,
-    [userId, cleanTitle(input.title ?? "Untitled document"), checkedContent(input.content ?? EMPTY_DOCUMENT)],
+    `INSERT INTO documents (id, owner_id, title, content, updated_by)
+     VALUES (coalesce($4::uuid, gen_random_uuid()), $1, $2, $3::jsonb, $1) RETURNING id`,
+    [userId, cleanTitle(input.title ?? "Untitled document"), checkedContent(input.content ?? EMPTY_DOCUMENT), input.id ?? null],
   );
   return row;
 }
@@ -198,7 +199,7 @@ async function replaceContent(
 /** Heartbeat: records that this person is here and returns anything they're missing. */
 export async function syncDocument(
   db: Queryable, userId: string, id: string, knownVersion: number,
-): Promise<SyncResult> {
+): Promise<Omit<SyncResult, "attachments">> {
   const role = await requireRole(db, id, userId, ANY);
   const [document] = await db.query<{
     title: string; version: number; updated_at: unknown; updated_by_name: string; content: JSONContent | null;

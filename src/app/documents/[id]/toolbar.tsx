@@ -3,9 +3,9 @@
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import {
-  Bold, Code, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, Strikethrough, Underline, Undo2,
+  Bold, Code, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, Strikethrough, Underline, Undo2,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 const mod = isMac ? "⌘" : "Ctrl+";
@@ -31,7 +31,8 @@ function ToolButton({
 
 const Divider = () => <span className="mx-1 h-5 w-px bg-[var(--line)]" aria-hidden />;
 
-export function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({ editor, onImages }: { editor: Editor; onImages: (files: File[]) => void }) {
+  const imageInput = useRef<HTMLInputElement>(null);
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -105,6 +106,19 @@ export function Toolbar({ editor }: { editor: Editor }) {
       <ToolButton label="Strikethrough" shortcut={`${mod}Shift+S`} active={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough size={17} /></ToolButton>
       <ToolButton label="Inline code" shortcut={`${mod}E`} active={state.code} onClick={() => chain().toggleCode().run()}><Code size={17} /></ToolButton>
       <ToolButton label="Link" active={state.link} onClick={openLink}><Link2 size={17} /></ToolButton>
+      <ToolButton label="Insert image" onClick={() => imageInput.current?.click()}><ImagePlus size={17} /></ToolButton>
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        multiple
+        hidden
+        aria-label="Insert image"
+        onChange={(e) => {
+          onImages([...(e.target.files ?? [])]);
+          e.target.value = "";
+        }}
+      />
       <Divider />
       <ToolButton label="Bulleted list" shortcut={`${mod}Shift+8`} active={state.bullet} onClick={() => chain().toggleBulletList().run()}><List size={17} /></ToolButton>
       <ToolButton label="Numbered list" shortcut={`${mod}Shift+7`} active={state.ordered} onClick={() => chain().toggleOrderedList().run()}><ListOrdered size={17} /></ToolButton>

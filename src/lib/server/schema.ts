@@ -53,6 +53,21 @@ const ACCOUNTS = [
   `ALTER TABLE users DROP COLUMN title`,
 ];
 
+const FILES = [
+  `CREATE TABLE document_files (
+    id uuid PRIMARY KEY,
+    document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('image', 'attachment')),
+    name text NOT NULL,
+    type text NOT NULL,
+    size integer NOT NULL,
+    data bytea NOT NULL,
+    added_by text NOT NULL REFERENCES users(id),
+    added_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX document_files_doc_idx ON document_files(document_id)`,
+];
+
 async function runAll(tx: Queryable, statements: string[]) {
   for (const statement of statements) await tx.query(statement);
 }
@@ -68,4 +83,5 @@ export const MIGRATIONS: ((tx: Queryable) => Promise<void>)[] = [
     await setTestAccountPasswords(tx);
     await tx.query("ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL");
   },
+  (tx) => runAll(tx, FILES),
 ];
