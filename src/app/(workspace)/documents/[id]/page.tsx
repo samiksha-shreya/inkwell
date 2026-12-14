@@ -27,7 +27,7 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
         <main className="mx-auto max-w-md px-4 py-24 text-center">
           <h1 className="text-xl font-semibold">You can&apos;t open this document</h1>
           <p className="mt-2 text-[var(--muted)]">
-            It may have been deleted, or {user.name} doesn&apos;t have access. Ask the owner to share it with {user.email}.
+            It may have been deleted, or {user.name} doesn&apos;t have access. Ask the owner to share it with @{user.username}.
           </p>
           <Link href="/documents" className="btn btn-primary mt-6">Back to documents</Link>
         </main>

@@ -6,7 +6,7 @@ const PICTURE = "tests/fixtures/wide.png";
 const loaded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
 
 test("images and attachments reach the people a document is shared with", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Files ${Date.now()}`);
   await shareWithBen(alice);
 
@@ -25,7 +25,7 @@ test("images and attachments reach the people a document is shared with", async 
   await alice.locator('input[aria-label="Attach a file"]').setInputFiles("docs/samples/vendor-review.docx");
   await expect(alice.getByRole("link", { name: /vendor-review.docx/ })).toBeVisible();
 
-  const ben = await signInAs(browser, "ben@inkwell.test");
+  const ben = await signInAs(browser, "ben");
   await ben.goto(alice.url());
   await expect(body(ben).locator("img")).toHaveCount(2);
   for (const image of await body(ben).locator("img").all()) await expect.poll(() => image.evaluate(loaded)).toBe(true);
@@ -35,12 +35,12 @@ test("images and attachments reach the people a document is shared with", async 
 
   // Someone without access can't fetch the image directly.
   const source = await body(ben).locator("img").first().getAttribute("src");
-  const sam = await signInAs(browser, "sam@inkwell.test");
+  const sam = await signInAs(browser, "sam");
   expect((await sam.request.get(source!)).status()).toBe(404);
 });
 
 test("a Word file keeps its images", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await alice.locator('input[type="file"]').setInputFiles("tests/fixtures/with-image.docx");
   await expect(body(alice)).toContainText("The new sign is up:");
   await expect.poll(() => body(alice).locator("img").evaluate(loaded)).toBe(true);

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { body, expectSaved, newDocument, shareWithBen, signInAs, typeAtEnd } from "./helpers";
 
 test("leaving right after typing keeps the edit", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Leave ${Date.now()}`);
   const url = alice.url();
   await typeAtEnd(alice, "typed just before leaving");
@@ -13,7 +13,7 @@ test("leaving right after typing keeps the edit", async ({ browser }) => {
 });
 
 test("a new title doesn't flash back to the old one", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, "First title");
   for (let i = 0; i < 12; i++) {
     expect(await alice.getByLabel("Document title").inputValue()).toBe("First title");
@@ -22,13 +22,13 @@ test("a new title doesn't flash back to the old one", async ({ browser }) => {
 });
 
 test("undo leaves a collaborator's text alone", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Undo ${Date.now()}`);
   await shareWithBen(alice);
   await typeAtEnd(alice, "Alice wrote this.");
   await expectSaved(alice);
 
-  const ben = await signInAs(browser, "ben@inkwell.test");
+  const ben = await signInAs(browser, "ben");
   await ben.goto(alice.url());
   await expect(body(ben)).toContainText("Alice wrote this.");
   await typeAtEnd(ben, " Ben added this.");
@@ -42,10 +42,10 @@ test("undo leaves a collaborator's text alone", async ({ browser }) => {
 });
 
 test("a conflict keeps both versions, whichever one is chosen", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Conflict ${Date.now()}`);
   await shareWithBen(alice);
-  const ben = await signInAs(browser, "ben@inkwell.test");
+  const ben = await signInAs(browser, "ben");
   await ben.goto(alice.url());
   await expect(body(ben)).toBeVisible();
 
@@ -65,7 +65,7 @@ test("a conflict keeps both versions, whichever one is chosen", async ({ browser
 });
 
 test("a refused save stops and says why", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Refused ${Date.now()}`);
   let attempts = 0;
   await alice.route(/\/api\/documents\/[^/]+$/, (route) => {

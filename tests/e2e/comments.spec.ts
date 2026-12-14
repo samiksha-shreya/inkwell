@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { body, expectSaved, newDocument, shareWithBen, signInAs, typeAtEnd } from "./helpers";
 
 test("comment on text, reply from another account, and resolve", async ({ browser }) => {
-  const alice = await signInAs(browser, "alice@inkwell.test");
+  const alice = await signInAs(browser, "alice");
   await newDocument(alice, `Comments ${Date.now()}`);
   await shareWithBen(alice);
   await typeAtEnd(alice, "Launch is in February.");
@@ -15,7 +15,7 @@ test("comment on text, reply from another account, and resolve", async ({ browse
   await expect(highlighted).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expectSaved(alice);
 
-  const ben = await signInAs(browser, "ben@inkwell.test");
+  const ben = await signInAs(browser, "ben");
   await ben.goto(alice.url());
   await expect(ben.getByRole("button", { name: "Comments (1 open)" })).toBeVisible();
   await body(ben).locator("[data-comment]").click();

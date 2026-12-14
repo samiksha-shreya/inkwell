@@ -4,14 +4,14 @@ import { route } from "@/server/http/route";
 
 type Params = { id: string };
 
-const grant = z.object({ email: z.string().min(1).max(320), role: z.enum(["viewer", "editor"]) });
+const grant = z.object({ username: z.string().min(1).max(100), role: z.enum(["viewer", "editor"]) });
 const revoke = z.object({ userId: z.string() });
 
 export const GET = route<Params>(({ db, user, params }) => listCollaborators(db, user.id, params.id));
 
 export const POST = route<Params>(async ({ db, user, params, request }) => {
-  const { email, role } = grant.parse(await request.json());
-  await shareDocument(db, user.id, params.id, email, role);
+  const { username, role } = grant.parse(await request.json());
+  await shareDocument(db, user.id, params.id, username, role);
   return listCollaborators(db, user.id, params.id);
 });
 

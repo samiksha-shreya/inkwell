@@ -20,7 +20,7 @@ export async function listComments(db: Queryable, userId: string, documentId: st
   await requireRole(db, documentId, userId, ["owner", "editor", "viewer"]);
   const rows = await db.query<Omit<Comment, "createdAt"> & { created_at: string | Date }>(
     `SELECT c.id, c.parent_id AS "parentId", c.quote, c.body, c.resolved, c.created_at,
-            json_build_object('id', u.id, 'name', u.name, 'email', u.email, 'color', u.color) AS author
+            json_build_object('id', u.id, 'name', u.name, 'username', u.username, 'color', u.color) AS author
      FROM comments c JOIN users u ON u.id = c.author_id
      WHERE c.document_id = $1 ORDER BY c.created_at, c.id`,
     [documentId],

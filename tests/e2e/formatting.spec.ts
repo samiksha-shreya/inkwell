@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { body, expectSaved, newDocument, signInAs } from "./helpers";
 
 test("tables, checklists and text styles survive a reload", async ({ browser }) => {
-  const page = await signInAs(browser, "alice@inkwell.test");
+  const page = await signInAs(browser, "alice");
   await newDocument(page, `Formatting ${Date.now()}`);
 
   await body(page).click();
@@ -44,7 +44,7 @@ test("tables, checklists and text styles survive a reload", async ({ browser }) 
 });
 
 test("pasted black-on-white text stays readable in dark mode", async ({ browser }) => {
-  const page = await signInAs(browser, "alice@inkwell.test");
+  const page = await signInAs(browser, "alice");
   await newDocument(page, `Paste ${Date.now()}`);
   await body(page).evaluate((element) => {
     const data = new DataTransfer();

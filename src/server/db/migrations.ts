@@ -83,6 +83,18 @@ const COMMENTS = [
   `CREATE INDEX comments_parent_idx ON comments(parent_id)`,
 ];
 
+/** People sign in and are shared with by username. Existing accounts keep the part before the @. */
+const USERNAMES = [
+  `ALTER TABLE users RENAME COLUMN email TO username`,
+  `UPDATE users SET username = names.username FROM (
+     SELECT id, base || CASE WHEN position > 1 THEN '-' || position ELSE '' END AS username FROM (
+       SELECT id, base, row_number() OVER (PARTITION BY base ORDER BY (id = base) DESC, id) AS position FROM (
+         SELECT id, left(regexp_replace(lower(split_part(username, '@', 1)), '[^a-z0-9._-]', '', 'g'), 26) AS base FROM users
+       ) cleaned
+     ) numbered
+   ) names WHERE names.id = users.id`,
+];
+
 async function runAll(tx: Queryable, statements: string[]) {
   for (const statement of statements) await tx.query(statement);
 }
@@ -100,4 +112,5 @@ export const MIGRATIONS: ((tx: Queryable) => Promise<void>)[] = [
   },
   (tx) => runAll(tx, FILES),
   (tx) => runAll(tx, COMMENTS),
+  (tx) => runAll(tx, USERNAMES),
 ];

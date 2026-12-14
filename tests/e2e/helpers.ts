@@ -1,10 +1,10 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
 /** Opens a separate browser session signed in as one of the documented test accounts. */
-export async function signInAs(browser: Browser, email: string): Promise<Page> {
+export async function signInAs(browser: Browser, username: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill("inkwell-review");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
@@ -32,7 +32,7 @@ export async function typeAtEnd(page: Page, text: string) {
 export async function shareWithBen(page: Page) {
   const id = page.url().split("/").pop();
   const response = await page.request.post(`/api/documents/${id}/shares`, {
-    data: { email: "ben@inkwell.test", role: "editor" },
+    data: { username: "ben", role: "editor" },
   });
   expect(response.ok()).toBe(true);
 }

@@ -45,7 +45,15 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
         {mode === "signup" && (
           <Field label="Name" name="name" autoComplete="name" maxLength={80} />
         )}
-        <Field label="Email" name="email" type="email" autoComplete="email" />
+        <Field
+          label="Username"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={30}
+          hint={mode === "signup" ? "How people find you to share a document." : undefined}
+        />
         <Field
           label="Password"
           name="password"

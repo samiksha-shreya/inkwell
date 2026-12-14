@@ -15,7 +15,7 @@ export function ShareDialog({
 }: { documentId: string; title: string; role: Role; user: User; onClose: () => void }) {
   const router = useRouter();
   const [collaborators, setCollaborators] = useState<Collaborator[] | null>(null);
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [newRole, setNewRole] = useState<ShareRole>("editor");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +27,11 @@ export function ShareDialog({
     api<Collaborator[]>(url).then(setCollaborators, (e) => setError(errorMessage(e)));
   }, [url]);
 
-  async function grant(targetEmail: string, targetRole: ShareRole) {
+  async function grant(target: string, targetRole: ShareRole) {
     setBusy(true);
     setError(null);
     try {
-      setCollaborators(await api<Collaborator[]>(url, { method: "POST", json: { email: targetEmail, role: targetRole } }));
+      setCollaborators(await api<Collaborator[]>(url, { method: "POST", json: { username: target, role: targetRole } }));
       return true;
     } catch (e) {
       setError(errorMessage(e));
@@ -43,11 +43,11 @@ export function ShareDialog({
 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
-    const value = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(value)) return setError("Enter an email address, like name@example.com.");
+    const value = username.trim();
+    if (!value) return setError("Enter a username.");
     if (await grant(value, newRole)) {
       toast(`Shared with ${value}.`);
-      setEmail("");
+      setUsername("");
     }
   }
 
@@ -77,14 +77,15 @@ export function ShareDialog({
     <Modal title={`Share "${title}"`} onClose={onClose}>
       {isOwner ? (
         <form onSubmit={invite} noValidate className="flex flex-wrap gap-2">
-          <label className="sr-only" htmlFor="share-email">Email address</label>
+          <label className="sr-only" htmlFor="share-username">Username</label>
           <input
-            id="share-email"
+            id="share-username"
             className="input min-w-0 flex-1"
-            type="email"
-            placeholder="Add people by email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Add people by username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
             autoFocus
           />
           <label className="sr-only" htmlFor="share-role">Access</label>
@@ -109,7 +110,7 @@ export function ShareDialog({
               <Avatar user={person} size={32} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{person.name}{person.id === user.id && " (you)"}</span>
-                <span className="block truncate text-xs text-[var(--muted)]">{person.email}</span>
+                <span className="block truncate text-xs text-[var(--muted)]">@{person.username}</span>
               </span>
               {isOwner && personRole !== "owner" ? (
                 <>
@@ -118,7 +119,7 @@ export function ShareDialog({
                     id={`role-${person.id}`}
                     className="rounded-md bg-transparent px-1 py-1 text-sm hover:bg-[var(--hover)]"
                     value={personRole}
-                    onChange={(e) => grant(person.email, e.target.value as ShareRole)}
+                    onChange={(e) => grant(person.username, e.target.value as ShareRole)}
                   >
                     <option value="editor">Can edit</option>
                     <option value="viewer">Can view</option>

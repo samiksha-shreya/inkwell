@@ -6,7 +6,8 @@ export type ShareRole = Exclude<Role, "owner">;
 export interface User {
   id: string;
   name: string;
-  email: string;
+  /** Lowercase and unique. Used to sign in and to share. */
+  username: string;
   color: string;
 }
 

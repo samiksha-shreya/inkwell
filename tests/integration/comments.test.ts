@@ -12,8 +12,8 @@ const status = (code: number) => expect.objectContaining({ status: code });
 beforeAll(async () => {
   db = await createDatabase({});
   id = (await createDocument(db, "alice", { title: "Comments" })).id;
-  await shareDocument(db, "alice", id, "ben@inkwell.test", "editor");
-  await shareDocument(db, "alice", id, "priya@inkwell.test", "viewer");
+  await shareDocument(db, "alice", id, "ben", "editor");
+  await shareDocument(db, "alice", id, "priya", "viewer");
 });
 
 async function startThread() {

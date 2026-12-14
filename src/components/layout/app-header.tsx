@@ -69,7 +69,7 @@ export function AccountMenu({ user, beforeSignOut }: { user: User; beforeSignOut
         <div role="menu" className="absolute right-0 z-30 mt-2 w-64 rounded-xl border border-[var(--line)] bg-[var(--sheet)] p-1.5 shadow-xl">
           <p className="px-2.5 pb-1.5 pt-1.5 text-sm font-medium">
             {user.name}
-            <span className="block truncate text-xs font-normal text-[var(--muted)]">{user.email}</span>
+            <span className="block truncate text-xs font-normal text-[var(--muted)]">@{user.username}</span>
           </p>
           <div className="my-1 border-t border-[var(--line)]" />
           <button role="menuitem" onClick={signOut} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-[var(--hover)]">

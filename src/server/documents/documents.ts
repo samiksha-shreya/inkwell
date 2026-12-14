@@ -14,7 +14,7 @@ const SNAPSHOT_INTERVAL = "5 minutes";
 const PRESENCE_WINDOW = "12 seconds";
 const MAX_VERSIONS_LISTED = 50;
 
-const OWNER_JSON = `json_build_object('id', o.id, 'name', o.name, 'email', o.email, 'color', o.color)`;
+const OWNER_JSON = `json_build_object('id', o.id, 'name', o.name, 'username', o.username, 'color', o.color)`;
 const iso = (value: unknown) => new Date(value as string | Date).toISOString();
 
 // --- Access -----------------------------------------------------------------
@@ -216,7 +216,7 @@ export async function syncDocument(
     [id, userId],
   );
   const present = await db.query<User>(
-    `SELECT u.id, u.name, u.email, u.color FROM presence p JOIN users u ON u.id = p.user_id
+    `SELECT u.id, u.name, u.username, u.color FROM presence p JOIN users u ON u.id = p.user_id
      WHERE p.document_id = $1 AND p.user_id <> $2 AND p.last_seen > now() - interval '${PRESENCE_WINDOW}'
      ORDER BY u.name`,
     [id, userId],
@@ -237,10 +237,10 @@ export async function syncDocument(
 export async function listCollaborators(db: Queryable, userId: string, id: string): Promise<Collaborator[]> {
   await requireRole(db, id, userId, ANY);
   const rows = await db.query<User & { role: Role }>(
-    `SELECT u.id, u.name, u.email, u.color, 'owner' AS role
+    `SELECT u.id, u.name, u.username, u.color, 'owner' AS role
      FROM documents d JOIN users u ON u.id = d.owner_id WHERE d.id = $1
      UNION ALL
-     SELECT u.id, u.name, u.email, u.color, s.role
+     SELECT u.id, u.name, u.username, u.color, s.role
      FROM document_shares s JOIN users u ON u.id = s.user_id WHERE s.document_id = $1`,
     [id],
   );
@@ -249,11 +249,11 @@ export async function listCollaborators(db: Queryable, userId: string, id: strin
 
 /** Grants access, or changes the role of someone who already has it. */
 export async function shareDocument(
-  db: Queryable, userId: string, id: string, email: string, role: ShareRole,
+  db: Queryable, userId: string, id: string, username: string, role: ShareRole,
 ): Promise<void> {
   await requireRole(db, id, userId, OWNER_ONLY);
-  const [target] = await db.query<{ id: string }>("SELECT id FROM users WHERE lower(email) = lower($1)", [email.trim()]);
-  if (!target) throw new ApiError(404, `There's no Inkwell account for ${email.trim()}. Ask them to sign up, then share again.`);
+  const [target] = await db.query<{ id: string }>("SELECT id FROM users WHERE username = lower($1)", [username.trim().replace(/^@/, "")]);
+  if (!target) throw new ApiError(404, `Nobody on Inkwell is called "${username.trim()}". Check the spelling, or ask them to sign up.`);
   if (target.id === userId) throw new ApiError(400, "You already own this document.");
   await db.query(
     `INSERT INTO document_shares (document_id, user_id, role) VALUES ($1, $2, $3)
