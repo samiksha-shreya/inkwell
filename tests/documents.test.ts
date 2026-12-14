@@ -116,6 +116,19 @@ describe("saving", () => {
     await saveContent(db, "alice", id, { content: doc("a\\u0000b"), baseVersion: 1 });
   });
 
+  it("accepts text formatting, but nothing that could smuggle in other styles", async () => {
+    const id = await aliceDocument();
+    const styled = (attrs: object, align: string | null = null) => ({ type: "doc", content: [
+      { type: "paragraph", attrs: { textAlign: align }, content: [{ type: "text", text: "x", marks: [{ type: "textStyle", attrs }] }] },
+    ] });
+    const good = { color: "#d0453a", highlight: "rgba(240, 190, 40, 0.38)", font: "mono", size: 24 };
+    await saveContent(db, "alice", id, { content: styled(good, "center"), baseVersion: 1 });
+    for (const bad of [{ color: "red; position: fixed" }, { highlight: "url(https://x.example)" }, { font: "Comic" }, { size: "1px;x" }]) {
+      await expect(saveContent(db, "alice", id, { content: styled(bad), baseVersion: 2 })).rejects.toEqual(status(400));
+    }
+    await expect(saveContent(db, "alice", id, { content: styled({}, "x; y"), baseVersion: 2 })).rejects.toEqual(status(400));
+  });
+
   it("requires a title", async () => {
     const id = await aliceDocument();
     await expect(renameDocument(db, "alice", id, "   ")).rejects.toEqual(status(400));

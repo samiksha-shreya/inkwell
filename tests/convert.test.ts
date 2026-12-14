@@ -17,8 +17,8 @@ describe("importing files", () => {
     const { content, warnings } = await importFile("sample.docx", readFileSync("tests/fixtures/sample.docx"));
     const json = JSON.stringify(content);
     expect(content.content?.[0].type).toBe("heading");
-    for (const type of ["bold", "italic", "underline", "bulletList", "orderedList"]) expect(json).toContain(`"${type}"`);
-    expect(warnings).toEqual(["Tables were converted to plain paragraphs."]);
+    for (const type of ["bold", "italic", "underline", "bulletList", "orderedList", "table"]) expect(json).toContain(`"${type}"`);
+    expect(warnings).toEqual([]);
     expect(isValidDocument(content)).toBe(true);
   });
 
@@ -48,9 +48,14 @@ describe("importing files", () => {
 describe("exporting Markdown", () => {
   it("survives a round trip", () => {
     const source = markdownToDocument(
-      "# Title\n\nA **bold** *italic* <u>underlined</u> ~~struck~~ [link](https://example.com)\n\n- a\n  - nested\n\n1. x\n\n> quote\n\n```\ncode\n```",
+      "# Title\n\nA **bold** *italic* <u>underlined</u> ~~struck~~ [link](https://example.com)\n\n- a\n  - nested\n\n1. x\n\n> quote\n\n```\ncode\n```\n\n- [x] done\n- [ ] not done\n\n| Name | Price |\n| --- | --- |\n| **A** | 1 \\| 2 |",
     );
     expect(markdownToDocument(documentToMarkdown("Title", source))).toEqual(source);
+  });
+
+  it("writes checklists and tables as Markdown", () => {
+    const source = "- [x] done\n- [ ] not done\n\n| Name | Price |\n| --- | --- |\n| A | 1 |";
+    expect(documentToMarkdown("T", markdownToDocument(source))).toBe(`# T\n\n${source}\n`);
   });
 
   it("adds the title only when the document doesn't already start with it", () => {

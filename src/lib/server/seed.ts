@@ -44,8 +44,8 @@ Files are converted once, on upload. After that the document has no link to the 
 
 ## Known limits
 
-- Images inside Word files are dropped
-- Tables become plain paragraphs
+- Files can be up to 2 MB
+- Page headers, footers and footnotes are dropped
 
 Run the fixtures with \`npm test\` before changing the converter.`,
   },

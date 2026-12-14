@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { generateHTML, generateJSON } from "@tiptap/html";
-import { marked } from "marked";
+import { Marked } from "marked";
 import sanitizeHtml from "sanitize-html";
 import TurndownService from "turndown";
 import { documentExtensions, EMPTY_DOCUMENT } from "../document-schema";
@@ -22,19 +22,37 @@ function htmlToDocument(html: string): JSONContent {
     allowedTags: [
       "p", "br", "hr", "h1", "h2", "h3", "strong", "b", "em", "i", "u", "s", "del",
       "a", "ul", "ol", "li", "blockquote", "pre", "code", "img",
+      "table", "thead", "tbody", "tr", "th", "td",
     ],
-    allowedAttributes: { a: ["href"], ol: ["start"], code: ["class"], img: ["src", "alt"] },
+    allowedAttributes: { a: ["href"], ol: ["start"], code: ["class"], img: ["src", "alt"], ul: ["data-type"], li: ["data-type", "data-checked"],
+      th: ["colspan", "rowspan"], td: ["colspan", "rowspan"],
+    },
     allowedSchemesByTag: { img: ["https", "import"] },
     allowedSchemes: ["http", "https", "mailto"],
-    // There are no tables in the editor, so keep each cell's text as its own paragraph.
-    transformTags: { h4: "h3", h5: "h3", h6: "h3", td: "p", th: "p" },
+    transformTags: { h4: "h3", h5: "h3", h6: "h3" },
   });
   const json = generateJSON(clean, documentExtensions) as JSONContent;
   return json.content?.length ? json : EMPTY_DOCUMENT;
 }
 
+/** Renders `- [x] item` lists the way the editor stores checklists. */
+const marked = new Marked({
+  gfm: true,
+  renderer: {
+    checkbox: () => "",
+    list(list) {
+      if (!list.items.some((item) => item.task)) return false;
+      const items = list.items.map(
+        (item) => `<li data-type="taskItem" data-checked="${Boolean(item.checked)}">${this.parser.parse(item.tokens)}</li>`,
+      );
+      return `<ul data-type="taskList">${items.join("")}</ul>`;
+    },
+  },
+});
+const markdownToHtml = (markdown: string) => marked.parse(markdown, { async: false });
+
 export function markdownToDocument(markdown: string): JSONContent {
-  return htmlToDocument(marked.parse(markdown, { async: false, gfm: true }));
+  return htmlToDocument(markdownToHtml(markdown));
 }
 
 function textToDocument(text: string): JSONContent {
@@ -56,6 +74,24 @@ export function documentToMarkdown(title: string, content: JSONContent, origin =
   });
   turndown.keep(["u"]); // Markdown has no underline; inline HTML survives a re-import.
   turndown.addRule("strike", { filter: ["s", "del"], replacement: (text) => `~~${text}~~` });
+  turndown.addRule("checklist item", {
+    filter: (node) => node.getAttribute("data-type") === "taskItem",
+    replacement: (text, node) => {
+      const done = (node as HTMLElement).getAttribute("data-checked") === "true";
+      return `- [${done ? "x" : " "}] ${text.trim().replace(/\n+/g, "\n  ")}\n`;
+    },
+  });
+  turndown.addRule("table", {
+    filter: "table",
+    replacement: (_text, node) => {
+      const rows = Array.from((node as HTMLElement).getElementsByTagName("tr"), (row) =>
+        Array.from(row.children, (cell) => turndown.turndown(cell.innerHTML).replace(/\s*\n\s*/g, " ").replaceAll("|", "\\|")),
+      );
+      const line = (cells: string[]) => `| ${cells.join(" | ")} |`;
+      const [head, ...rest] = rows;
+      return `\n\n${[line(head), line(head.map(() => "---")), ...rest.map(line)].join("\n")}\n\n`;
+    },
+  });
   const body = turndown.turndown(generateHTML(content, documentExtensions).replaceAll('src="/', `src="${origin}/`));
   const startsWithTitle = body.startsWith(`# ${title}\n`) || body === `# ${title}`;
   return `${startsWithTitle ? "" : `# ${title}\n\n`}${body}\n`;
@@ -98,12 +134,11 @@ export async function importFile(name: string, bytes: Buffer): Promise<ImportedF
       throw new ApiError(422, `"${name}" couldn't be read as a Word document. It may be damaged or password-protected.`);
     }
   } else {
-    html = marked.parse(decodeText(bytes), { async: false, gfm: true });
+    html = markdownToHtml(decodeText(bytes));
   }
   const warnings: string[] = [];
   if (/<img\b(?![^>]*\ssrc="(https:\/\/|import:))/i.test(html)) {
     warnings.push("Some images couldn't be imported.");
   }
-  if (/<table\b/i.test(html)) warnings.push("Tables were converted to plain paragraphs.");
   return { title, content: htmlToDocument(html), images, warnings };
 }
