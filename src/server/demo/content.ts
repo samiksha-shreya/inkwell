@@ -1,3 +1,7 @@
+import type { DocumentSummary } from "@/lib/types";
+import { markdownToDocument } from "@/server/conversion/convert";
+import { previewHtml } from "@/server/documents/preview";
+
 /** The documents in a demo workspace. The landing page shows the same ones. */
 export interface DemoDocument {
   title: string;
@@ -92,3 +96,20 @@ Decisions go in a document, not a chat. If it took more than ten minutes to agre
 - [ ] Film for the camera`,
   },
 ];
+
+/** The same documents as cards, for showing before a demo exists. */
+export function demoSummaries(): DocumentSummary[] {
+  const maya = { id: "maya", name: "Maya Lind", username: "maya", color: "#8b2f5c" };
+  const guest = { id: "guest", name: "Guest", username: "guest", color: "#1f5f8b" };
+  return DEMO_DOCUMENTS.map(({ title, owner, role, hoursAgo, markdown }) => ({
+    id: title,
+    title,
+    role: owner === "guest" ? "owner" : (role ?? "viewer"),
+    owner: owner === "guest" ? guest : maya,
+    excerpt: markdown,
+    preview: previewHtml(markdownToDocument(markdown)),
+    updatedAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+    updatedByName: "Maya Lind",
+    sharedWithCount: owner === "guest" && role ? 1 : 0,
+  }));
+}

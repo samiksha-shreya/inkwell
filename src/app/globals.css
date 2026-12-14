@@ -71,6 +71,7 @@ button:disabled { cursor: not-allowed; }
 .btn:disabled { opacity: 0.55; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-large { padding: 0.7rem 1.25rem; font-size: 1rem; border-radius: 0.7rem; }
 .btn-ghost { border-color: transparent; background: transparent; }
 .input {
   width: 100%; border-radius: 0.55rem; border: 1px solid var(--line); background: var(--sheet); color: var(--ink);
@@ -89,6 +90,7 @@ button:disabled { cursor: not-allowed; }
 }
 .tip[data-tip-side="left"]::after { left: auto; right: 0; transform: translateY(-4px); }
 .tip[data-tip-side="top"]::after { top: auto; bottom: calc(100% + 8px); }
+.tip[data-tip-side="top"]::after { transform: translate(-50%, 4px); }
 @media (hover: hover) {
   .tip:hover::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0.25s; }
   .tip[data-tip-side="left"]:hover::after { transform: none; }
@@ -116,8 +118,63 @@ button:disabled { cursor: not-allowed; }
 .doc-card:hover .doc-card-stage { background: var(--accent-soft); }
 .doc-card:hover .doc-card-page { transform: translateY(-7px) rotate(-0.8deg); box-shadow: 0 2px 4px var(--shadow), 0 18px 34px var(--shadow); }
 
+/* ---- Landing page ---- */
+.ruled { position: relative; isolation: isolate; }
+.ruled::before { /* Ruled paper behind the first screen, fading out. */
+  content: ""; position: absolute; inset: 0 0 auto; height: 100svh; z-index: -1;
+  background: repeating-linear-gradient(transparent 0 2.45rem, var(--line) 2.45rem 2.5rem); mask: linear-gradient(transparent 4rem, #000 40%, transparent);
+  opacity: 0.75;
+}
+.headline .remote-cursor { width: 4px; height: 0.86em; }
+.headline .remote-cursor::after { bottom: auto; top: 0; left: 100%; border-radius: 0 0.4rem 0.4rem 0.4rem; font-size: 0.85rem; padding: 0.15rem 0.5rem; }
+.live-document [data-comment] { transition: background 0.4s, box-shadow 0.4s; }
+.live-document[data-comment-state="open"] [data-comment] { background: var(--comment); box-shadow: 0 2px var(--comment-line); }
+.remote-cursor { position: relative; display: inline-block; width: 2px; height: 1em; margin-inline: -1px; vertical-align: -0.14em; background: var(--cursor); transition: opacity 0.4s; }
+.remote-cursor::after {
+  content: attr(data-name); position: absolute; left: 0; bottom: 100%; padding: 0.1rem 0.4rem; border-radius: 0.35rem 0.35rem 0.35rem 0;
+  background: var(--cursor); color: #fff; font: 600 0.7rem/1.4 var(--font-ui), sans-serif; letter-spacing: 0; white-space: nowrap; animation: pop 0.3s;
+}
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } 60% { transform: scale(1.06); } }
+.pop { animation: pop 0.35s; }
+@keyframes settle { from { opacity: 0; transform: perspective(1200px) translateY(60px) rotateX(14deg) rotateZ(2.5deg); } }
+.live-document { animation: settle 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.live-document .doc-prose { min-height: 0; }
+.comment-card {
+  position: absolute; right: -0.75rem; bottom: -2.2rem; width: 16.5rem; padding: 0.8rem; border: 1px solid var(--line); border-left: 3px solid var(--comment-line); border-radius: 0.8rem;
+  background: var(--sheet); box-shadow: 0 16px 36px var(--shadow); animation: card-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; transition: opacity 0.5s 0.5s, transform 0.5s 0.5s;
+}
+@keyframes card-in { from { opacity: 0; transform: translateX(40px) rotate(4deg); } }
+.comment-card-resolved { opacity: 0; transform: translateY(18px); pointer-events: none; }
+@media (max-width: 80rem) { .comment-card { right: 0.75rem; } }
+
+/* Rises into place while scrolling. Browsers without scroll timelines just show it. */
+@supports (animation-timeline: view()) {
+  .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(70px) scale(0.97); } }
+}
+
+.new-word { border-radius: 0.2em; background: var(--accent-soft); box-shadow: 0 0 0 0.12em var(--accent-soft); animation: new-word 0.5s backwards; }
+@keyframes new-word { from { opacity: 0; background: var(--comment); } }
+
+.access-page { position: relative; display: flex; flex-direction: column; gap: 0.8rem; min-height: 12rem; padding: 1.6rem; border-radius: 0.6rem; background: var(--sheet); box-shadow: 0 8px 24px var(--shadow); }
+.access-page .line { display: block; height: 0.55rem; border-radius: 1rem; background: var(--line); transition: filter 0.4s, opacity 0.4s; }
+.access-page .line:first-child { height: 0.9rem; background: var(--muted); opacity: 0.55; }
+.access-page .remote-cursor { float: right; height: 1.1rem; margin: -0.3rem -0.7rem 0 0; animation: blink 1.1s steps(1) infinite; }
+.access-page[data-role="viewer"] .remote-cursor, .access-page[data-role="none"] .remote-cursor { display: none; }
+.access-page[data-role="viewer"] .line { opacity: 0.6; }
+.access-page[data-role="none"] .line { filter: blur(7px); opacity: 0.35; }
+.line-draw { transform-origin: 0 50%; animation: draw 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes draw { from { transform: scaleX(0); } }
+
+.extra { transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.5), border-color 0.2s; }
+.extra:hover { transform: translateY(-4px); border-color: var(--accent); }
+.blank-page { transition: box-shadow 0.4s; }
+.blank-page:hover { box-shadow: 0 30px 70px var(--shadow); }
+.blank-caret { display: inline-block; width: 3px; height: 0.95em; margin-right: 0.12em; vertical-align: -0.12em; background: var(--accent); animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 /* ---- Document body ---- */

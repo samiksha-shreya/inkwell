@@ -9,9 +9,9 @@ import type { Account } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 
-export function Logo() {
+export function Logo({ href = "/documents" }: { href?: string }) {
   return (
-    <Link href="/documents" className="flex items-center gap-2 font-semibold tracking-tight text-[var(--ink)]">
+    <Link href={href} className="flex items-center gap-2 font-semibold tracking-tight text-[var(--ink)]">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="3" y="2" width="15" height="20" rx="2.5" fill="var(--accent)" />
         <path d="M7 8h7M7 12h7M7 16h4" stroke="var(--paper)" strokeWidth="1.8" strokeLinecap="round" />

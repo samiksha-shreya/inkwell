@@ -39,7 +39,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-12">
-      <Logo />
+      <Logo href="/" />
       <h1 className="mt-8 text-2xl font-semibold tracking-tight">{copy.heading}</h1>
       <form method="post" onSubmit={submit} className="mt-6 space-y-4">
         {mode === "signup" && (

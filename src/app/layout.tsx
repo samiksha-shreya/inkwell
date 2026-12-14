@@ -8,7 +8,7 @@ const serif = Source_Serif_4({ variable: "--font-doc", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Inkwell",
-  description: "A lightweight collaborative document editor.",
+  description: "A shared page for drafts, plans and lists.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
