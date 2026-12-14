@@ -77,6 +77,9 @@ button:disabled { cursor: not-allowed; }
   width: 100%; border-radius: 0.55rem; border: 1px solid var(--line); background: var(--sheet); color: var(--ink);
   padding: 0.45rem 0.7rem; font-size: 0.875rem;
 }
+.input-large { padding: 0.7rem 0.9rem; font-size: 1rem; }
+/* Keeps the theme's colours when the browser fills in a saved sign-in. */
+.input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 100px var(--sheet) inset; caret-color: var(--ink); }
 .input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 }
 
@@ -146,6 +149,24 @@ button:disabled { cursor: not-allowed; }
 @keyframes card-in { from { opacity: 0; transform: translateX(40px) rotate(4deg); } }
 .comment-card-resolved { opacity: 0; transform: translateY(18px); pointer-events: none; }
 @media (max-width: 80rem) { .comment-card { right: 0.75rem; } }
+
+.desk { position: relative; overflow: hidden; background: var(--accent-soft); }
+.desk-page {
+  position: absolute; left: 50%; top: 50%; width: min(27rem, 64%); aspect-ratio: 1 / 1.28; margin: 0; padding: 3.2rem 3rem; border-radius: 0.5rem; border: 1px solid var(--line);
+  background: var(--sheet); box-shadow: 0 2px 5px var(--shadow), 0 24px 50px var(--shadow); transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.desk-page-back { transform: translate(-62%, -55%) rotate(-11deg); animation: deal 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.desk-page-middle { transform: translate(-39%, -52%) rotate(7deg); animation: deal 0.8s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.desk-page-front { transform: translate(-50%, -48%) rotate(-1.5deg); animation: deal 0.8s 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.desk:hover .desk-page-back { transform: translate(-78%, -56%) rotate(-16deg); }
+.desk:hover .desk-page-middle { transform: translate(-23%, -54%) rotate(12deg); }
+.desk:hover .desk-page-front { transform: translate(-50%, -50%) rotate(0deg); }
+@keyframes deal { from { opacity: 0; transform: translate(-50%, 40%) rotate(20deg); } }
+.desk-page-front { background: repeating-linear-gradient(transparent 0 2.45rem, var(--line) 2.45rem 2.5rem) 0 8rem no-repeat var(--sheet); }
+.desk-line { display: block; height: 0.6rem; margin-bottom: 1rem; border-radius: 1rem; background: var(--line); }
+.desk-line:first-child { height: 1.1rem; margin-bottom: 1.6rem; background: var(--muted); opacity: 0.4; }
+.desk .remote-cursor { width: 3px; height: 1.1em; margin-right: 0.15em; }
+.desk .remote-cursor::after { font-size: 0.85rem; padding: 0.15rem 0.55rem; }
 
 /* Rises into place while scrolling. Browsers without scroll timelines just show it. */
 @supports (animation-timeline: view()) {

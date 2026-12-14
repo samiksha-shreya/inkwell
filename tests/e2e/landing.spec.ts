@@ -23,7 +23,7 @@ test("a visitor can try the page, then open a demo without an account", async ({
   await page.keyboard.type("!");
   await expect(page.getByTestId("save-status")).toHaveText("Saved");
   await page.getByRole("link", { name: "Create an account" }).click();
-  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Make your first page." })).toBeVisible();
 });
 
 test("the history example plays by itself and can be dragged", async ({ page }) => {

@@ -6,17 +6,17 @@ test("a new person signs up, signs out and signs back in", async ({ page }) => {
   await page.goto("/signup");
   await page.getByLabel("Name", { exact: true }).fill("Maya Lind");
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill("a long password");
+  await page.getByLabel("Password", { exact: true }).fill("a long password");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("You don't have any documents yet.")).toBeVisible();
 
   await page.getByRole("button", { name: /Maya Lind/ }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill("wrong password");
+  await page.getByLabel("Password", { exact: true }).fill("wrong password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "don't match" })).toBeVisible();
-  await page.getByLabel("Password").fill("a long password");
+  await page.getByLabel("Password", { exact: true }).fill("a long password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
 });

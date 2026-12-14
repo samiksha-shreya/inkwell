@@ -5,7 +5,7 @@ export async function signInAs(browser: Browser, username: string): Promise<Page
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill("inkwell-review");
+  await page.getByLabel("Password", { exact: true }).fill("inkwell-review");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
   return page;

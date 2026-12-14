@@ -13,6 +13,7 @@ describe("accounts", () => {
   it("lets a new person sign up and sign in, ignoring username case", async () => {
     const created = await createAccount(db, { name: "Maya", username: "Maya", password: "correct horse" });
     expect(await signIn(db, "maya", "correct horse")).toEqual(created);
+    expect(await signIn(db, "maya@example.com", "correct horse")).toEqual(created);
     expect(Object.keys(created).sort()).toEqual(["color", "id", "name", "username"]);
   });
 

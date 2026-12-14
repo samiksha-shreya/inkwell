@@ -25,7 +25,9 @@ export async function createAccount(
   return user;
 }
 
-export async function signIn(db: Queryable, username: string, password: string): Promise<User> {
+export async function signIn(db: Queryable, login: string, password: string): Promise<User> {
+  // Browsers may fill in an address saved before usernames. Its first part became the username.
+  const username = login.split("@")[0];
   const [row] = await db.query<User & { password_hash: string; locked: boolean }>(
     `SELECT id, name, username, color, password_hash, coalesce(locked_until > now(), false) AS locked
      FROM users WHERE username = lower($1)`,
