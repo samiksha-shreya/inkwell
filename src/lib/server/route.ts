@@ -1,0 +1,45 @@
+import { NextResponse } from "next/server";
+import { z, ZodError } from "zod";
+import type { User } from "../types";
+import { getDatabase, type Database } from "./db";
+import { ApiError, notFound } from "./errors";
+import { currentUser } from "./session";
+
+interface Context<P> {
+  request: Request;
+  params: P;
+  user: User;
+  db: Database;
+}
+
+const uuid = z.uuid();
+
+/** Wraps a handler with sign-in, ID checks and one consistent error shape: `{ error, ... }`. */
+export function route<P extends Record<string, string> = Record<string, never>>(
+  handler: (context: Context<P>) => Promise<unknown>,
+) {
+  return async (request: Request, context: { params: Promise<P> }): Promise<Response> => {
+    try {
+      const params = ((await context?.params) ?? {}) as P;
+      // Postgres raises on malformed UUIDs; to a visitor that's just "not found".
+      if (Object.values(params).some((value) => !uuid.safeParse(value).success)) throw notFound();
+      const user = await currentUser();
+      if (!user) throw new ApiError(401, "Sign in to continue.");
+      const result = await handler({ request, params, user, db: await getDatabase() });
+      return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof ApiError) {
+    return NextResponse.json({ error: error.message, ...error.details }, { status: error.status });
+  }
+  if (error instanceof ZodError || error instanceof SyntaxError) {
+    return NextResponse.json({ error: "That request wasn't valid." }, { status: 400 });
+  }
+  console.error(error);
+  return NextResponse.json({ error: "Something went wrong on our side. Try again." }, { status: 500 });
+}
